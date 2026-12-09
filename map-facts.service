@@ -5,9 +5,9 @@ BindsTo=mohaa-server.service
 
 [Service]
 Type=simple
-User=feho
-WorkingDirectory=/home/feho/MOHAA
-ExecStart=/home/feho/MOHAA/map_facts_daemon.sh
+User=mohaa
+WorkingDirectory=/home/mohaa/MOHAA
+ExecStart=/home/mohaa/MOHAA/map_facts_daemon.sh
 Restart=always
 RestartSec=5
 

@@ -13,10 +13,10 @@
 
 set -u
 
-LOG=/home/feho/.openmohaa/main/qconsole.log
+LOG=/home/mohaa/.openmohaa/main/qconsole.log
 SERVICE=mohaa-server.service
 STALE_SECS=${STALE_SECS:-300}   # 5 min; real hang was stale ~6300s, normal gaps are seconds
-CAPTURE_DIR=${CAPTURE_DIR:-/home/feho/MOHAA/hang-captures}
+CAPTURE_DIR=${CAPTURE_DIR:-/home/mohaa/MOHAA/hang-captures}
 
 log() { echo "mohaa-watchdog: $*"; }
 

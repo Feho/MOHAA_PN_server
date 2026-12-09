@@ -5,10 +5,10 @@
 #
 # Run as a systemd service alongside mohaa-server.service.
 
-LOG_FILE="/home/feho/.openmohaa/main/qconsole.log"
-SERVER_CFG="/home/feho/MOHAA/main/server.cfg"
-OUTPUT_FILE="/home/feho/MOHAA/main/configs/map_facts.txt"
-CLAUDE_BIN="/home/feho/.local/bin/claude"
+LOG_FILE="/home/mohaa/.openmohaa/main/qconsole.log"
+SERVER_CFG="/home/mohaa/MOHAA/main/server.cfg"
+OUTPUT_FILE="/home/mohaa/MOHAA/main/configs/map_facts.txt"
+CLAUDE_BIN="/home/mohaa/.local/bin/claude"
 DELAY=720  # 12 minutes
 
 # Wait for the log file to exist (server may not have started yet)

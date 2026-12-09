@@ -5,4 +5,4 @@ After=mohaa-server.service
 [Service]
 Type=oneshot
 # Runs as root: only reads qconsole.log mtime and restarts mohaa-server.service.
-ExecStart=/home/feho/MOHAA/mohaa-watchdog.sh
+ExecStart=/home/mohaa/MOHAA/mohaa-watchdog.sh

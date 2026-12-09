@@ -1,0 +1,16 @@
+[Unit]
+Description=MOHAA ntfy.sh notifier (aimbot/chat/KMNERF events)
+After=mohaa-server.service
+Requires=mohaa-server.service
+
+[Service]
+Type=simple
+User=mohaa
+WorkingDirectory=/home/mohaa/MOHAA
+Environment=HOME=/home/mohaa
+ExecStart=/bin/bash /home/mohaa/MOHAA/notify.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

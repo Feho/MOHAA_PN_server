@@ -1,0 +1,16 @@
+[Unit]
+Description=MOHAA anticheat watcher (VPN + K/M -> nerf)
+After=mohaa-server.service
+Requires=mohaa-server.service
+
+[Service]
+Type=simple
+User=mohaa
+WorkingDirectory=/home/mohaa/MOHAA
+Environment=HOME=/home/mohaa
+ExecStart=/usr/bin/python3 /home/mohaa/MOHAA/tools/cheat_watcher.py --arm
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
