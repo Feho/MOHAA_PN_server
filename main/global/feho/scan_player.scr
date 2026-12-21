@@ -1,4 +1,4 @@
-main:
+main local.radio:
 
 	local.bomb = "bomb" + randomint 999999 + self.entnum
 	self attachmodel level.bomb_model "Bip01 Pelvis" 0.8 local.bomb 1 -1 -1 -1 -1 ( 1.5 -4 -10.0 )
@@ -9,6 +9,7 @@ main:
 	self playsound pickup_bomb1
 	
 	self.has_the_bomb = 1
+	if (isBot self) end
 	
 	
 	self stufftext "globalwidgetcommand dday1 shader townhallwindow"
@@ -34,6 +35,8 @@ main:
 	local.team  = waitexec global/strings.scr::to_upper local.team  0
 	iprintlnbold ("The " + local.team  + " have picked up the bomb!")
 
+	// The radio mission monitors the carrier independently of the player entity.
+	if (local.radio == 1) end
 	wait 1
 
 	local.check = 1

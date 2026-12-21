@@ -115,17 +115,13 @@ spawn_radio:
 	println ("[radio_mod]: Radio deployed at " + level.radio_origin)
 
 	// Spawn the bomb pickup for the enemy team
-	waitthread global/feho/create_bomb.scr::main level.radio_bomb_origin
+	waitthread global/feho/create_bomb.scr::main level.radio_bomb_origin 1
 
-	// Pulsing bomb and proxy sit on the tabletop at the radio position
-	// bomb_thinker removes proxy on explosion — not the radio model
+	// The radio callback owns destruction. No legacy map target is needed.
 	local.obj = spawn script_model model "models/items/explosive.tik" origin local.radio_pos
 	local.obj hide
 	local.obj notsolid
 	local.obj.angles = ( 0 level.radio_angles 0 )
-
-	local.radio_proxy = spawn script_model model "models/fx/dummy.tik" origin local.radio_pos
-	local.radio_proxy notsolid
 
 	// Plant trigger at tabletop center — same footprint as USE trigger
 	local.trig_name = "radio_plant_trigger"
@@ -134,8 +130,8 @@ spawn_radio:
 	local.plant_trig targetname local.trig_name
 	level.radio_plant_trigger = local.plant_trig
 
-	local.obj.target = local.radio_proxy
 	local.obj.trigger_name = local.trig_name
+	local.obj.radio_objective = 1
 	// All explosion_fx .tik files are invisible dummies in the engine — visuals handled
 	// in radio_destroyed_callback using fx_mortar_dirt + earthquake (same as FFE)
 
@@ -147,6 +143,7 @@ spawn_radio:
 
 	// Watch for explosion separately — bomb_thinker callback fires on plant, not explode
 	thread watch_radio_explosion local.obj
+	thread global/feho/radio_bots.scr::main local.obj local.fwd
 
 	// Show the pulsing explosive when attackers are nearby, and always while planted.
 	thread bomb_proximity_reveal local.obj local.radio_pos
@@ -196,6 +193,7 @@ watch_radio_explosion local.obj:
 		{
 			local.plant_sequence = local.obj.objective_plant_sequence
 			local.obj.radio_planter = local.obj.objective_last_planter
+			println "[radio_mod] planted"
 			local.amount = waitthread global/feho/xp.scr::configured_amount "xp_radio_plant" 100
 			thread global/feho/xp.scr::award_xp local.obj.radio_planter local.amount "RADIO PLANTED"
 		}
@@ -204,6 +202,7 @@ watch_radio_explosion local.obj:
 		{
 			local.defuse_sequence = local.obj.objective_defuse_sequence
 			local.defuser = local.obj.objective_last_defuser
+			println "[radio_mod] defused"
 			local.amount = waitthread global/feho/xp.scr::configured_amount "xp_radio_defuse" 150
 			thread global/feho/xp.scr::award_xp local.defuser local.amount "RADIO DEFUSED"
 			local.obj.radio_planter = NIL
@@ -237,7 +236,7 @@ bomb_proximity_reveal local.obj local.pos:
 		while (local.i <= $player.size)
 		{
 			local.p = $player[local.i]
-			if (local.p != NIL && local.p != NULL && isalive local.p && !isBot local.p && local.p.dmteam == level.radio_enemy_team)
+			if (local.p != NIL && local.p != NULL && isalive local.p && local.p.dmteam == level.radio_enemy_team)
 			{
 				local.dist = vector_length (local.p.origin - local.pos)
 				if (local.dist <= 200)
@@ -271,10 +270,19 @@ radio_use_trigger:
 
 	if (local.player == NIL || local.player == NULL) end
 	if (!isalive local.player) end
-	if (isBot local.player) end
+	if (isBot local.player)
+	{
+		if (local.player != level.radio_operator || level.radio_cooldown > 0) end
+		if (level.time >= level.radio_bot_call_until) end
+		if (waitthread global/feho/radio_bots.scr::human_near level.radio_team level.radio_origin 160) end
+	}
 	if (local.player.dmteam != level.radio_team) end
 	if (level.radio_active != 1) end
-	if (level.radio_bomb_planted == 1) end
+	if (level.radio_bomb_planted == 1)
+	{
+		if (!isBot local.player) level.radio_human_use = local.player
+		end
+	}
 
 	if (level.radio_cooldown > 0)
 	{
@@ -284,7 +292,16 @@ radio_use_trigger:
 	}
 
 	// Set cooldown immediately before threading to prevent concurrent calls
+	println ("[radio_mod] artillery caller=" + local.player.entnum + " time=" + level.time)
 	level.radio_cooldown = 40
+	// A successful call by either a human or a bot closes the team window.
+	level.radio_bot_call_until = 0
+	level.radio_bot_next_call = level.time + 120
+	if (level.radio_operator)
+	{
+		level bot_setobjective level.radio_operator clear
+		level.radio_operator = NIL
+	}
 	thread call_artillery local.player
 end
 

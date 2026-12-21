@@ -1,4 +1,4 @@
-main local.origin: 
+main local.origin local.radio:
 	
 	local.MASTER = spawn scriptmaster
 
@@ -7,7 +7,16 @@ main local.origin:
 
 	level.bomb_model = "models/items/explosive.tik"
 	
+	waitthread spawn_pickup local.origin local.radio
+end
+
+spawn_pickup local.origin local.radio:
 	local.trigger = spawn trigger_multiple origin local.origin
+	if (local.radio == 1)
+	{
+		local.trigger.radio_pickup = 1
+		level.radio_pickup = local.trigger
+	}
 	local.trigger model level.bomb_model
 	local.trigger show
 	local.trigger setsize ( -50 -50 0 ) ( 50 50 50 )

@@ -32,20 +32,11 @@ bomb_thinker local.callback:
 	self.objective_last_planter = NIL
 	self.objective_last_defuser = NIL
 
-	println "----------------------Z-----------------------"
-	println "self = " self
-	println "self.target (flak 88 or other) = " self.target
-	println "self.target.destroyed_model = " self.target.destroyed_model
-	println "self.target.target (collision entity) = " self.target.target
-	println "self.trigger_name = " self.trigger_name
-	println "self.exploder_set = " self.exploder_set
-	println "self.explosion_fx = " self.explosion_fx
-	println "self.explosion_sound = " self.explosion_sound
-	println "self.killarea = " self.killarea
-	println "----------------------Z-----------------------"
-	
-	self.target.collisionent = self.target.target
-	self.target notsolid
+	if (self.radio_objective != 1)
+	{
+		self.target.collisionent = self.target.target
+		self.target notsolid
+	}
 	thread bomb_waittill_set local.callback
 end
 
@@ -98,11 +89,14 @@ self.trigger_name waittill trigger
 				self playsound den_objective_o
 				
 			//feho S&D
+			if (self.radio_objective == 1)
+				level.radio_carrier = NIL
 			local.player.has_the_bomb = 0
 			local.player.bomb remove
 			local.player stufftext "hidemenu dday1"
 			//<--------
 			
+			if (self.radio_objective == 1) level.radio_human_use = NIL
 			thread bomb_waittill_defuse
 			thread bomb_waittill_explode
 			self.live = 1
@@ -156,6 +150,18 @@ self.trigger_name waittill trigger
 	//		locprint level.subtitleX level.subtitleY ("defuse "+local.counter)
 
 		wait .1
+		if (self.live != 1) end
+		// A bot may already be holding USE when a defender uses the radio.
+		// Start the human's own stopwatch without inheriting the bot's progress.
+		if (self.radio_objective == 1 && isBot local.player && level.radio_human_use)
+		{
+			local.human = level.radio_human_use
+			if (isalive local.human && local.human.dmteam == level.defusing_team && local.human.useheld == 1 && local.human cansee self level.bombusefov level.bomb_use_distance)
+			{
+				local.player = local.human
+				local.counter = 0
+			}
+		}
 		if (local.counter >= level.bomb_defuse_time)
 		{
 			iprintlnbold "A Bomb has been defused!"
@@ -165,8 +171,13 @@ self.trigger_name waittill trigger
 				self playsound den_diffused_d
 				
 			//feho S&D
-			local.player.has_the_bomb = 1
-			local.player exec global/feho/scan_player.scr 
+			if (self.radio_objective == 1)
+				waitthread global/feho/create_bomb.scr::spawn_pickup level.radio_bomb_origin 1
+			else
+			{
+				local.player.has_the_bomb = 1
+				local.player exec global/feho/scan_player.scr
+			}
 			//<---------
 			
 			thread bomb_waittill_set //start first thread again
@@ -217,7 +228,7 @@ end
 // fourth thread... controls the explosion 
 //***********************************************
 bomb_explode:
-	self.trigger_name remove
+	if (self.radio_objective != 1) self.trigger_name remove
 
 	thread jitter_large 0
 	
@@ -232,7 +243,7 @@ bomb_explode:
 	if (self.explosion_sound != NIL)
 		self playsound self.explosion_sound
 
-	if (self.target != NIL)
+	if (self.radio_objective != 1 && self.target != NIL)
 	{
 		if (self.target.destroyed_model != NIL)
 		{

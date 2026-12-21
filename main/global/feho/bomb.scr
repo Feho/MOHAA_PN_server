@@ -2,7 +2,27 @@ main:
 
 	local.player = parm.other
 	
-	if (local.player.needrevive == 1 || local.player.has_the_bomb == 1 || isBot local.player)
+	if (local.player.needrevive == 1 || local.player.has_the_bomb == 1)
+		end
+
+	if (self.radio_pickup == 1)
+	{
+		if (!isalive local.player || local.player.dmteam != level.radio_enemy_team) end
+		if (isBot local.player)
+		{
+			if (local.player != level.radio_runner) end
+			if (waitthread global/feho/radio_bots.scr::human_near level.radio_enemy_team self.origin 160) end
+		}
+		level.radio_pickup = NIL
+		println ("[radio_mod] pickup carrier=" + local.player.entnum)
+		level.radio_carrier = local.player
+		level.radio_drop = local.player.origin
+		self remove
+		local.player exec global/feho/scan_player.scr 1
+		end
+	}
+
+	if (isBot local.player)
 		end
 		
 	self remove

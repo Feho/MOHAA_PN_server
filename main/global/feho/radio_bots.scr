@@ -1,0 +1,189 @@
+// Renew individual orders while the radio exists. Combat, hazards and player
+// commands keep priority in the engine. A missed renewal expires after 2s.
+main local.obj local.forward:
+    local.stand = level.radio_origin + local.forward * 64
+    local.look = local.obj.origin
+    local.cover = level.radio_origin + local.forward * 152
+    local.cover = trace (local.cover + ( 0 0 48 )) (local.cover - ( 0 0 96 ))
+    local.rear = level.radio_origin - local.forward * 152
+    local.rear = trace (local.rear + ( 0 0 48 )) (local.rear - ( 0 0 96 ))
+    local.guard = NIL
+    local.escort = NIL
+    local.last = NIL
+    local.trail = level.radio_origin
+    level.radio_operator = NIL
+    level.radio_runner = NIL
+    // Give humans the first opportunity after deployment.
+    level.radio_bot_next_call = level.time + 30
+    level.radio_bot_call_until = 0
+
+    while (level.radio_active == 1 && local.obj && local.obj.exploded != 1)
+    {
+        if (local.obj.live != 1)
+            waitthread check_carrier
+
+        local.operator = NIL
+        // One approach window for the whole team, even if the operator dies.
+        // Defusing always bypasses the artillery schedule.
+        local.call_ready = (level.radio_cooldown <= 0 && (level.time >= level.radio_bot_next_call || level.time < level.radio_bot_call_until))
+        if (local.obj.live == 1 || local.call_ready)
+        {
+            if (!(waitthread human_near level.radio_team level.radio_origin 160 local.obj.live))
+                local.operator = waitthread choose level.radio_team local.stand level.radio_operator NIL
+        }
+        if (level.radio_operator && level.radio_operator != local.operator)
+            level bot_setobjective level.radio_operator clear
+        level.radio_operator = local.operator
+        if (local.operator)
+        {
+            if (local.obj.live == 1)
+                level bot_setobjective local.operator defuse local.stand local.look level.radio_plant_trigger
+            else
+            {
+                if (level.time >= level.radio_bot_next_call)
+                {
+                    level.radio_bot_call_until = level.time + 25
+                    level.radio_bot_next_call = level.radio_bot_call_until + 60
+                }
+                level bot_setobjective local.operator advance local.stand local.look level.radio_use_trigger
+            }
+        }
+        // Cover a live bomb only. A permanent guard would camp at the
+        // radio between calls and could immediately replace the operator.
+        if (local.obj.live == 1)
+        {
+            local.guard = waitthread choose level.radio_team local.cover local.guard local.operator
+            if (local.guard)
+                level bot_setobjective local.guard guard local.cover local.look
+        }
+        else if (local.guard)
+        {
+            // The former guard may already have a new order above.
+            if (local.guard != local.operator)
+                level bot_setobjective local.guard clear
+            local.guard = NIL
+        }
+
+        local.runner = NIL
+        if (local.obj.live == 1)
+        {
+            local.runner = waitthread choose level.radio_enemy_team local.stand level.radio_runner NIL
+            if (local.runner)
+                level bot_setobjective local.runner guard local.stand local.look
+        }
+        else if (level.radio_carrier)
+        {
+            if (isBot level.radio_carrier && level.radio_carrier.isHoldingPosition != 1)
+            {
+                local.runner = level.radio_carrier
+                level bot_setobjective local.runner plant local.stand local.look level.radio_plant_trigger
+            }
+        }
+        else if (level.radio_pickup)
+        {
+            local.pos = level.radio_pickup.origin
+            if (!(waitthread human_near level.radio_enemy_team local.pos 160))
+            {
+                local.runner = waitthread choose level.radio_enemy_team local.pos level.radio_runner NIL
+                if (local.runner)
+                    level bot_setobjective local.runner advance local.pos local.look
+            }
+        }
+        if (level.radio_runner && level.radio_runner != local.runner)
+            level bot_setobjective level.radio_runner clear
+        level.radio_runner = local.runner
+
+        // Trail the leader along positions they actually traversed.
+        local.leader = local.runner
+        if (level.radio_carrier)
+            local.leader = level.radio_carrier
+        if (local.leader)
+        {
+            local.escort = waitthread choose level.radio_enemy_team local.leader.origin local.escort local.leader
+            if (local.escort)
+            {
+                if (local.obj.live == 1)
+                    level bot_setobjective local.escort guard local.rear local.look
+                else
+                {
+                    if (local.last != local.leader || !(vector_within local.trail local.leader.origin 180))
+                    {
+                        local.last = local.leader
+                        local.trail = local.leader.origin
+                    }
+                    if (vector_within local.escort.origin local.leader.origin 180)
+                    {
+                        if (local.holding != local.escort)
+                        {
+                            local.holding = local.escort
+                            local.anchor = local.escort.origin
+                        }
+                        level bot_setobjective local.escort guard local.anchor local.look
+                    }
+                    else
+                    {
+                        local.holding = NIL
+                        level bot_setobjective local.escort advance local.trail local.look
+                    }
+                }
+            }
+        }
+        wait 0.5
+    }
+    if (level.radio_operator) level bot_setobjective level.radio_operator clear
+    if (level.radio_runner) level bot_setobjective level.radio_runner clear
+    if (local.guard) level bot_setobjective local.guard clear
+    if (local.escort) level bot_setobjective local.escort clear
+end
+
+check_carrier:
+    if (level.radio_pickup) end
+    local.p = level.radio_carrier
+    if (local.p && isalive local.p && local.p.dmteam == level.radio_enemy_team && local.p.has_the_bomb == 1)
+    {
+        level.radio_drop = local.p.origin
+        end
+    }
+    if (local.p)
+    {
+        if (local.p.bomb) local.p.bomb remove
+        local.p.has_the_bomb = 0
+        if (!isBot local.p) local.p stufftext "hidemenu dday1"
+    }
+    level.radio_carrier = NIL
+    waitthread global/feho/create_bomb.scr::spawn_pickup (level.radio_drop + ( 0 0 20 )) 1
+    level.radio_pickup playsound bomb_drop1
+    iprintlnbold "The bomb was dropped!"
+end
+
+// During the countdown, a spectator of the action must not prevent a defuse.
+human_near local.team local.pos local.radius local.using:
+    for (local.i = 1; local.i <= $player.size; local.i++)
+    {
+        local.p = $player[local.i]
+        if (local.p && !isBot local.p && local.p.dmteam == local.team && isalive local.p && vector_within local.p.origin local.pos local.radius)
+        {
+            if (local.using != 1 || local.p.useheld == 1) end 1
+        }
+    }
+end 0
+
+choose local.team local.pos local.current local.exclude:
+    local.best = NIL
+    local.distance = 999999
+    for (local.i = 1; local.i <= $player.size; local.i++)
+    {
+        local.p = $player[local.i]
+        if (!local.p || local.p == local.exclude || !isBot local.p || local.p.dmteam != local.team || !isalive local.p || local.p.isHoldingPosition == 1)
+            continue
+        // Periodically let a nearer teammate take over a stalled approach.
+        if (local.p == local.current && level.time < local.p.radio_reselect) end local.p
+        local.d = vector_length (local.p.origin - local.pos)
+        if (local.d < local.distance)
+        {
+            local.distance = local.d
+            local.best = local.p
+        }
+    }
+    if (local.best) local.best.radio_reselect = level.time + 12
+end local.best
