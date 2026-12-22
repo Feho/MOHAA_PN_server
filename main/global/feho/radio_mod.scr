@@ -1,5 +1,5 @@
 // Radio Mod
-// One team owns a field radio and can call artillery on random enemy positions.
+// Humans aim from an overhead camera. Bots select living enemy positions.
 // The enemy team can destroy the radio by planting a bomb on it.
 // Configuration is per-map via radio_presets/<mapname>.scr
 
@@ -56,6 +56,7 @@ main:
 	cache models/miscobj/radio_military_pulsing.tik
 	cache models/static/bunkertable_ns.tik
 
+	level.radio_aiming = 0
 	level.radio_active = 0
 	level.radio_cooldown = 0
 	level.radio_bomb_planted = 0
@@ -291,7 +292,26 @@ radio_use_trigger:
 		end
 	}
 
-	// Set cooldown immediately before threading to prevent concurrent calls
+	if (level.radio_aiming == 1) end
+	local.target = NIL
+	if (!isBot local.player)
+	{
+		if (local.player.radio_retry != NIL && level.time < local.player.radio_retry)
+		{
+			local.player iprint "Wait before using the observer again" 1
+			end
+		}
+		level.radio_aiming = 1
+		local.target = waitthread choose_target local.player
+		level.radio_aiming = 0
+		if (local.target == NIL)
+		{
+			if (local.player) local.player.radio_retry = level.time + 10
+			end
+		}
+	}
+
+	// Only a confirmed strike consumes the team cooldown.
 	println ("[radio_mod] artillery caller=" + local.player.entnum + " time=" + level.time)
 	level.radio_cooldown = 40
 	// A successful call by either a human or a bot closes the team window.
@@ -302,7 +322,7 @@ radio_use_trigger:
 		level bot_setobjective level.radio_operator clear
 		level.radio_operator = NIL
 	}
-	thread call_artillery local.player
+	thread call_artillery local.player local.target
 end
 
 
@@ -310,22 +330,97 @@ end
 // Artillery call
 // -------------------------------------------------------
 
-call_artillery local.caller:
+// The caller holds the radio lock while this player chooses a target.
+choose_target local.player:
+	local.duration = 20
+	local.player startobservercamera level.observer_start 1000 local.duration
+	if (local.player.observerstatus != 1)
+	{
+		local.player iprint "Artillery view unavailable" 1
+		end NIL
+	}
+
+	// Observer HUD 232-236. Keep the controls above the team ticket display.
+	ihuddraw_font local.player 232 "handle-23"
+	ihuddraw_align local.player 232 "center" "top"
+	ihuddraw_rect local.player 232 -111 30 0 0
+	ihuddraw_color local.player 232 1 0.85 0.15
+	ihuddraw_string local.player 232 "ARTILLERY TARGETING"
+	ihuddraw_alpha local.player 232 1
+
+	waitthread observer_line local.player 233 "center" -8 "+" ( 1 0.85 0.15 )
+	waitthread observer_line local.player 234 "bottom" -168 "Move to select a target" ( 1 1 1 )
+	waitthread observer_line local.player 235 "bottom" -148 "[FIRE] Call artillery   [USE] Cancel" ( 1 1 1 )
+
+	local.deadline = level.time + local.duration
+	local.target = NIL
+	local.previous = 0
+	while (local.player && isalive local.player && local.player.dmteam == level.radio_team && level.radio_active == 1 && level.radio_bomb_planted != 1)
+	{
+		if (local.player.observerstatus == 2)
+		{
+			local.target = local.player.observertarget
+			break
+		}
+		if (local.player.observerstatus != 1 || level.time >= local.deadline)
+			break
+		local.seconds = int(local.deadline - level.time + 0.99)
+		if (local.seconds != local.previous)
+		{
+			local.color = ( 1 1 1 )
+			if (local.seconds <= 5)
+				local.color = ( 1 0.2 0.15 )
+			else if (local.seconds <= 10)
+				local.color = ( 1 0.55 0.1 )
+			waitthread observer_line local.player 236 "bottom" -122 ("Time left: " + local.seconds + "s") local.color
+			local.previous = local.seconds
+		}
+		wait 0.05
+	}
+	if (local.player)
+	{
+		local.player stopobservercamera
+		for (local.idx = 232; local.idx <= 236; local.idx++)
+			ihuddraw_alpha local.player local.idx 0
+	}
+end local.target
+
+observer_line local.player local.idx local.align local.y local.text local.color:
+	// Stock courier-16 has an eight-pixel advance, including spaces.
+	local.x = -4 * local.text.size
+	ihuddraw_font local.player local.idx "courier-16"
+	ihuddraw_align local.player local.idx "center" local.align
+	ihuddraw_rect local.player local.idx local.x local.y 0 0
+	ihuddraw_color local.player local.idx local.color[0] local.color[1] local.color[2]
+	ihuddraw_string local.player local.idx local.text
+	ihuddraw_alpha local.player local.idx 1
+end
+
+call_artillery local.caller local.target:
 	thread cooldown_tick
 
 	local.caller playsound radio_valid_target1
 	thread global/feho/notify.scr::show "Artillery support called!" "warning" 2.5
 
-	wait 8
+	local.height = NIL
+	if (local.target == NIL)
+		wait 8
+	else
+	{
+		local.height = level.observer_start[2]
+		wait 3
+	}
 
 	for (local.i = 1; local.i <= 2; local.i++)
 	{
-		// Find a target: prefer a living human enemy, fall back to a bot
-		local.target_origin = waitthread get_enemy_target_origin
+		// Human calls keep the same coordinates for both volleys.
+		local.target_origin = local.target
+		if (local.target == NIL)
+			local.target_origin = waitthread get_enemy_target_origin
 		//println ("[radio_mod]: Artillery called by " + netname local.caller + " targeting " + local.target_origin)
 		wait 2
 
-		waitthread artillery_volley local.target_origin local.caller
+		waitthread artillery_volley local.target_origin local.caller local.height
 	}
 end
 
@@ -478,7 +573,12 @@ radio_hud_loop:
 			}
 			else if (local.team == level.radio_team)
 			{
-				if (level.radio_cooldown > 0)
+				if (level.radio_aiming == 1)
+				{
+					ihuddraw_string local.player local.hud_base "RADIO: IN USE"
+					ihuddraw_string local.player (local.hud_base + 1) "Selecting target"
+				}
+				else if (level.radio_cooldown > 0)
 				{
 					ihuddraw_color local.player local.hud_base 1.0 0.75 0.25
 					ihuddraw_color local.player (local.hud_base + 1) 0.9 0.9 0.9
@@ -491,7 +591,7 @@ radio_hud_loop:
 					ihuddraw_color local.player (local.hud_base + 1) 0.9 0.9 0.9
 					ihuddraw_string local.player local.hud_base "RADIO: READY"
 					if (waitthread player_near_radio local.player 160)
-						ihuddraw_string local.player (local.hud_base + 1) "Hold USE to call artillery"
+						ihuddraw_string local.player (local.hud_base + 1) "Press USE to aim artillery"
 					else
 						ihuddraw_string local.player (local.hud_base + 1) "Use radio to call artillery"
 				}
@@ -545,9 +645,9 @@ end
 // Original author: Rookie One
 // -------------------------------------------------------
 
-artillery_volley local.location local.caller:
+artillery_volley local.location local.caller local.height:
 	for (local.i = 1; local.i <= level.ffe_settings["artillery_number"]; local.i++)
-		local.explosionorigins[local.i] = waitthread get_random_origin local.location level.ffe_settings["artillery_spread"]
+		local.explosionorigins[local.i] = waitthread get_random_origin local.location level.ffe_settings["artillery_spread"] local.height
 	for (local.i = 1; local.i <= level.ffe_settings["artillery_number"]; local.i++)
 	{
 		local.explosions[local.i] = spawn models/animate/fx_mortar_dirt.tik scale 1.0 origin local.explosionorigins[local.i]
@@ -589,18 +689,18 @@ scored_radiusdamage local.org local.attacker local.dmg local.radius:
 	local.ent delete
 end
 
-get_random_origin local.areacentre local.radius:
+get_random_origin local.areacentre local.radius local.height:
 	local.randomorigin = local.areacentre
 	local.x = local.areacentre[0]
 	local.y = local.areacentre[1]
 	local.x = local.x + (randomfloat(local.radius * 2) - local.radius)
 	local.y = local.y + (randomfloat(local.radius * 2) - local.radius)
-	local.temporigin = waitthread trace_surface ( local.x local.y local.areacentre[2] )
+	local.temporigin = waitthread trace_surface ( local.x local.y local.areacentre[2] ) local.height
 	if (local.temporigin == NIL)
 	{
 		local.x = local.x + (randomfloat(local.radius * 2) - local.radius)
 		local.y = local.y + (randomfloat(local.radius * 2) - local.radius)
-		local.temporigin = waitthread trace_surface ( local.x local.y local.areacentre[2] )
+		local.temporigin = waitthread trace_surface ( local.x local.y local.areacentre[2] ) local.height
 	}
 	if (local.temporigin == NIL)
 	{
@@ -614,7 +714,15 @@ get_random_origin local.areacentre local.radius:
 	local.randomorigin[2] = local.z
 end local.randomorigin
 
-trace_surface local.location:
+trace_surface local.location local.height:
+	// Trace from the observer plane so a second sky brush above it cannot catch a shell.
+	if (local.height != NIL)
+	{
+		local.hit = trace ( local.location[0] local.location[1] local.height ) ( local.location[0] local.location[1] -16384 )
+		if (local.hit[2] >= local.height || local.hit[2] <= -16384) end NIL
+		end local.hit
+	}
+
 	switch (level.ffe_method)
 	{
 		case "skybox":

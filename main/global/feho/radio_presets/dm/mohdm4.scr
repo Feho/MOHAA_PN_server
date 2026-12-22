@@ -7,4 +7,7 @@ level.radio_bomb_origin = ( 1550.439 1617.978 240.125 )
 level.radio_angles = 140
 level.ffe_method = "skybox"
 
+// Initial observer position with fixed altitude.
+level.observer_start = ( -40 792 1700 )
+
 end 1
