@@ -1,0 +1,285 @@
+// Rush preset for m1l2b (Sabotage the Motorpool): depot road, munitions hall, workshop.
+// The objectives are the vehicles and the munitions of the single-player mission.
+
+main:
+
+level.rush_sector_count = 3
+level.rush_sector_name[1] = "the depot road"
+level.rush_sector_name[2] = "the munitions hall"
+level.rush_sector_name[3] = "the workshop"
+level.rush_sector_hook = global/feho/rush_presets/m1l2b.scr::start_sector
+
+level.rush_def_count = 6
+
+// The first Tiger, west flank.
+level.rush_def[1]["sector"] = 1
+level.rush_def[1]["id"] = "A"
+level.rush_def[1]["label"] = "Tiger"
+level.rush_def[1]["angles"] = 0
+level.rush_def[1]["look"] = ( -774 2760 -205 )
+level.rush_def[1]["stand"] = ( -832 2760 -255 )
+level.rush_def[1]["cover1"] = ( -840 2480 -255 )
+level.rush_def[1]["cover2"] = ( -560 2450 -255 )
+level.rush_def[1]["radius"] = 500
+level.rush_def[1]["damage"] = 200
+level.rush_def[1]["destroyed_hook"] = global/feho/rush_presets/m1l2b.scr::tank01_destroyed
+
+// South side of $truck01, moved by prepare_map.
+level.rush_def[2]["sector"] = 1
+level.rush_def[2]["id"] = "B"
+level.rush_def[2]["label"] = "Supply Truck"
+level.rush_def[2]["angles"] = 0
+level.rush_def[2]["look"] = ( 150 2021 -185 )
+level.rush_def[2]["stand"] = ( 150 1970 -255 )
+level.rush_def[2]["cover1"] = ( -30 1900 -255 )
+level.rush_def[2]["cover2"] = ( 330 1960 -255 )
+level.rush_def[2]["radius"] = 500
+level.rush_def[2]["damage"] = 200
+level.rush_def[2]["destroyed_hook"] = global/feho/rush_presets/m1l2b.scr::truck_destroyed
+
+// The second Tiger, moved by prepare_map, west flank.
+level.rush_def[3]["sector"] = 2
+level.rush_def[3]["id"] = "A"
+level.rush_def[3]["label"] = "Tiger"
+level.rush_def[3]["angles"] = 0
+level.rush_def[3]["look"] = ( 1906 2100 -205 )
+level.rush_def[3]["stand"] = ( 1856 2100 -255 )
+level.rush_def[3]["cover1"] = ( 1780 2300 -255 )
+level.rush_def[3]["cover2"] = ( 1750 1900 -255 )
+level.rush_def[3]["radius"] = 500
+level.rush_def[3]["damage"] = 200
+level.rush_def[3]["destroyed_hook"] = global/feho/rush_presets/m1l2b.scr::tank02_destroyed
+
+// On the crate in front of the shelf, in the hall.
+level.rush_def[4]["sector"] = 2
+level.rush_def[4]["id"] = "B"
+level.rush_def[4]["label"] = "Munitions Cache"
+level.rush_def[4]["angles"] = 0
+level.rush_def[4]["look"] = ( 1130 700 -212 )
+level.rush_def[4]["stand"] = ( 1145 640 -255 )
+level.rush_def[4]["cover1"] = ( 1250 520 -255 )
+level.rush_def[4]["cover2"] = ( 980 420 -255 )
+level.rush_def[4]["radius"] = 500
+level.rush_def[4]["damage"] = 200
+level.rush_def[4]["destroyed_hook"] = global/feho/rush_presets/m1l2b.scr::cache_destroyed
+
+// North flank.
+level.rush_def[5]["sector"] = 3
+level.rush_def[5]["id"] = "A"
+level.rush_def[5]["label"] = "Panzer IV"
+level.rush_def[5]["angles"] = 0
+level.rush_def[5]["look"] = ( 1751 -312 -200 )
+level.rush_def[5]["stand"] = ( 1738 -262 -255 )
+level.rush_def[5]["cover1"] = ( 1620 -220 -255 )
+level.rush_def[5]["cover2"] = ( 1480 -420 -255 )
+level.rush_def[5]["radius"] = 450
+level.rush_def[5]["damage"] = 200
+level.rush_def[5]["destroyed_hook"] = global/feho/rush_presets/m1l2b.scr::tank03_destroyed
+
+// The Tiger without a turret, north end.
+level.rush_def[6]["sector"] = 3
+level.rush_def[6]["id"] = "B"
+level.rush_def[6]["label"] = "Tiger Hull"
+level.rush_def[6]["angles"] = 0
+level.rush_def[6]["look"] = ( 1578 -1158 -205 )
+level.rush_def[6]["stand"] = ( 1578 -1112 -255 )
+level.rush_def[6]["cover1"] = ( 1420 -1050 -255 )
+level.rush_def[6]["cover2"] = ( 1740 -1050 -255 )
+level.rush_def[6]["radius"] = 450
+level.rush_def[6]["damage"] = 200
+level.rush_def[6]["destroyed_hook"] = global/feho/rush_presets/m1l2b.scr::tank04_destroyed
+
+end 1
+
+// Called by maps/m1l2b.scr before prespawn, instead of the tank ride.
+prepare_map:
+    // Where the second Tiger ends its ride in single player.
+    $tank02.origin = ( 2000 2100 -255 )
+    $tank02.angles = ( 0 270 0 )
+
+    $truck01.origin = ( 150 2080 -255 )
+    $truck01.angles = ( 0 0 0 )
+
+    // The warehouse has a single way out, in full view of the road: this wreck covers it.
+    waitthread spawn_wreck ( -1130 2190 -255 ) 90 ( 57 140 115 )
+
+    // Two piles of crates in the narrow ways through the yards. Bots do not see
+    // crates and keep running into them.
+    waitthread remove_crates ( 1118 -154 -190 ) 90
+    waitthread remove_crates ( 1036 1928 -200 ) 90
+end
+
+// Breakable crates have no name in this map.
+remove_crates local.center local.range:
+    for (local.i = 1; local.i < 1023; local.i++)
+    {
+        local.ent = getentbyentnum local.i
+        if (local.ent && local.ent.classname == "CrateObject" && vector_within local.ent.origin local.center local.range)
+            local.ent remove
+    }
+end
+
+// Called by rush.scr when a sector is set up.
+start_sector local.sector:
+    if (local.sector == 1)
+    {
+        waitthread toggle "P" 1
+        waitthread toggle "U" 1
+    }
+    else if (local.sector == 2)
+    {
+        waitthread toggle "P" 0
+        waitthread toggle "U" 0
+        waitthread toggle "Q" 1
+        waitthread toggle "V" 1
+    }
+    else if (local.sector == 3)
+    {
+        waitthread toggle "Q" 0
+        waitthread toggle "V" 0
+        waitthread toggle "R" 1
+        waitthread toggle "W" 1
+    }
+end
+
+toggle local.prefix local.on:
+    for (local.i = 1; local.i <= 10; local.i++)
+    {
+        local.name = local.prefix + local.i
+        if (local.on == 1)
+            $(local.name) enablespawn
+        else
+            $(local.name) disablespawn
+    }
+end
+
+// Called by maps/m1l2b.scr before prespawn: the engine lists the spawn points once,
+// at that moment, and ignores any created later.
+add_spawns:
+    // The groups of the normal mode, whose front line moves with time.
+    $alh disablespawn
+    $axh disablespawn
+    for (local.i = 2; local.i <= 9; local.i++)
+    {
+        $("al" + local.i) disablespawn
+        $("ax" + local.i) disablespawn
+    }
+
+    // P: warehouse (sector 1)
+    waitthread add_spawn allied "P1" ( -1346 2534 -250 ) -100
+    waitthread add_spawn allied "P2" ( -1409 2858 -250 ) -100
+    waitthread add_spawn allied "P3" ( -1700 2750 -250 ) -60
+    waitthread add_spawn allied "P4" ( -1800 3000 -250 ) -60
+    waitthread add_spawn allied "P5" ( -1600 2600 -250 ) -80
+    waitthread add_spawn allied "P6" ( -1700 3300 -250 ) -90
+    waitthread add_spawn allied "P7" ( -1300 3300 -250 ) -110
+    waitthread add_spawn allied "P8" ( -1720 2900 -250 ) -70
+    waitthread add_spawn allied "P9" ( -1500 2720 -250 ) -90
+    waitthread add_spawn allied "P10" ( -1450 3000 -250 ) -100
+
+    // Q: road past the Tiger (sector 2)
+    waitthread add_spawn allied "Q1" ( -650 2300 -252 ) 0
+    waitthread add_spawn allied "Q2" ( -350 2300 -252 ) 0
+    waitthread add_spawn allied "Q3" ( -450 2050 -252 ) 0
+    waitthread add_spawn allied "Q4" ( -600 2050 -252 ) 0
+    waitthread add_spawn allied "Q5" ( -900 2300 -252 ) 0
+    waitthread add_spawn allied "Q6" ( -250 2450 -252 ) 0
+    waitthread add_spawn allied "Q7" ( -750 2150 -252 ) 0
+    waitthread add_spawn allied "Q8" ( -150 2750 -252 ) -90
+    waitthread add_spawn allied "Q9" ( 60 2850 -252 ) -90
+    waitthread add_spawn allied "Q10" ( -850 2700 -252 ) -90
+
+    // R: west side of the workshop yard (sector 3)
+    waitthread add_spawn allied "R1" ( 80 -500 -252 ) 0
+    waitthread add_spawn allied "R2" ( 200 -700 -252 ) 0
+    waitthread add_spawn allied "R3" ( 80 -900 -252 ) 0
+    waitthread add_spawn allied "R4" ( 200 -450 -252 ) 0
+    waitthread add_spawn allied "R5" ( 250 -1100 -252 ) 0
+    waitthread add_spawn allied "R6" ( 350 -600 -252 ) 0
+    waitthread add_spawn allied "R7" ( 350 -900 -252 ) 0
+    waitthread add_spawn allied "R8" ( 560 -1200 -252 ) 0
+    waitthread add_spawn allied "R9" ( 300 -800 -252 ) 0
+    waitthread add_spawn allied "R10" ( 420 -750 -252 ) 0
+
+    // U: east yard (sector 1)
+    waitthread add_spawn axis "U1" ( 1500 1000 -252 ) 90
+    waitthread add_spawn axis "U2" ( 1650 1150 -252 ) 90
+    waitthread add_spawn axis "U3" ( 1900 1050 -252 ) 90
+    waitthread add_spawn axis "U4" ( 2050 1200 -252 ) 100
+    waitthread add_spawn axis "U5" ( 2050 1450 -252 ) 130
+    waitthread add_spawn axis "U6" ( 1900 1300 -252 ) 90
+    waitthread add_spawn axis "U7" ( 2050 1600 -252 ) 140
+    waitthread add_spawn axis "U8" ( 1900 1750 -252 ) 150
+    waitthread add_spawn axis "U9" ( 1600 1400 -252 ) 120
+    waitthread add_spawn axis "U10" ( 1750 1550 -252 ) 130
+
+    // V: workshop yard (sector 2)
+    waitthread add_spawn axis "V1" ( 700 -600 -252 ) 40
+    waitthread add_spawn axis "V2" ( 900 -700 -252 ) 60
+    waitthread add_spawn axis "V3" ( 600 -300 -252 ) 20
+    waitthread add_spawn axis "V4" ( 1100 -800 -252 ) 90
+    waitthread add_spawn axis "V5" ( 700 -900 -252 ) 50
+    waitthread add_spawn axis "V6" ( 500 -800 -252 ) 40
+    waitthread add_spawn axis "V7" ( 1300 -700 -252 ) 100
+    waitthread add_spawn axis "V8" ( 400 -450 -252 ) 20
+    waitthread add_spawn axis "V9" ( 1000 -950 -252 ) 80
+    waitthread add_spawn axis "V10" ( 1350 -400 -252 ) 130
+
+    // W: offices (sector 3)
+    waitthread add_spawn axis "W1" ( 1262 -3071 -189 ) 90
+    waitthread add_spawn axis "W2" ( 1768 -3029 -189 ) 90
+    waitthread add_spawn axis "W3" ( 1946 -2803 -189 ) 180
+    waitthread add_spawn axis "W4" ( 1828 -2817 -189 ) 180
+    waitthread add_spawn axis "W5" ( 1444 -3224 -189 ) 120
+    waitthread add_spawn axis "W6" ( 1250 -2560 -184 ) 45
+    waitthread add_spawn axis "W7" ( 1430 -2623 -184 ) 60
+    waitthread add_spawn axis "W8" ( 1750 -2560 -184 ) 90
+    waitthread add_spawn axis "W9" ( 1900 -2560 -184 ) 120
+    waitthread add_spawn axis "W10" ( 1834 -3651 -189 ) 140
+end
+
+add_spawn local.side local.name local.origin local.angle:
+    if (local.side == "allied")
+        spawn info_player_allied origin local.origin angle local.angle targetname local.name
+    else
+        spawn info_player_axis origin local.origin angle local.angle targetname local.name
+    $(local.name) disablespawn
+end
+
+// The stock script swaps a tank for its wreck.
+tank01_destroyed:
+    $tank01 thread global/vehicles_thinkers.scr::tank_killed
+end
+
+tank02_destroyed:
+    $tank02 thread global/vehicles_thinkers.scr::tank_killed
+end
+
+tank03_destroyed:
+    $tank03 thread global/vehicles_thinkers.scr::tank_killed
+end
+
+tank04_destroyed:
+    $tank04 thread global/vehicles_thinkers.scr::tank_killed
+end
+
+truck_destroyed:
+    local.origin = $truck01.origin
+    $truck01 remove
+    waitthread spawn_wreck local.origin 0 ( 140 57 115 )
+end
+
+// The default box of the model is wider than the truck and does not turn with it.
+spawn_wreck local.origin local.yaw local.half:
+    local.wreck = spawn script_model model "models/vehicles/opeltruck_d.tik" origin local.origin
+    local.wreck.angles = ( 0 local.yaw 0 )
+    local.wreck solid
+    local.x = 0 - local.half[0]
+    local.y = 0 - local.half[1]
+    local.wreck setsize ( local.x local.y 0 ) local.half
+end
+
+cache_destroyed:
+    exec global/exploder.scr::explode 001
+    $ammocrate remove
+end

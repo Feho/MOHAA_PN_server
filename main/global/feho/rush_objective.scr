@@ -23,8 +23,13 @@ spawn_objective local.n:
     local.def = level.rush_def[local.n]
     local.angles = ( 0 local.def["angles"] 0 )
 
-    local.prop = spawn script_model model local.def["model"] origin local.def["origin"]
-    local.prop.angles = local.angles
+    // Without a model, the scenery of the map is the objective.
+    local.prop = NIL
+    if (local.def["model"] != NIL)
+    {
+        local.prop = spawn script_model model local.def["model"] origin local.def["origin"]
+        local.prop.angles = local.angles
+    }
 
     // The explosive is the objective entity. It sits on the aim point.
     local.obj = spawn script_model model "models/items/pulse_explosive.tik" origin local.def["look"]
@@ -49,6 +54,7 @@ spawn_objective local.n:
     local.obj.rush_exploder = local.def["exploder"]
     local.obj.rush_exploder2 = local.def["exploder2"]
     local.obj.rush_wreck = local.def["wreck"]
+    local.obj.rush_destroyed_hook = local.def["destroyed_hook"]
     local.obj.rush_arm_time = waitthread read_time "rush_arm_time" 5.0
     local.obj.rush_defuse_time = waitthread read_time "rush_defuse_time" 6.0
     local.obj.rush_fuse_time = waitthread read_time "rush_fuse_time" 45.0
@@ -287,6 +293,11 @@ explode:
         exec global/exploder.scr::explode self.rush_exploder2
     if (self.rush_wreck != NIL && $(self.rush_wreck))
         $(self.rush_wreck) remove
+    if (self.rush_destroyed_hook != NIL)
+    {
+        local.hook = self.rush_destroyed_hook
+        thread local.hook
+    }
 
     thread blast_effects self.rush_front
     radiusdamage self.rush_front self.rush_damage self.rush_radius

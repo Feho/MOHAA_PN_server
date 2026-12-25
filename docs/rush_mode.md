@@ -1,7 +1,7 @@
 # Rush mode: design and module contract
 
-`m5l3` only: Allies attack, Axis defend, three sectors with two objectives each.
-The map plays normal ticket Team-Match unless cvar `g_rush` is `1`.
+`m5l3` and `m1l2b`: Allies attack, Axis defend, three sectors with two objectives each.
+The maps play normal ticket Team-Match unless cvar `g_rush` is `1`.
 
 Needs our `game.so` with `startteamrespawn` and `#walkable` brush models in the
 navigation mesh (without them: no reinforcements after 0 tickets, bots cannot cross the bridge).
@@ -10,11 +10,21 @@ The engine also cuts the navigation mesh along brush entities (the houses of the
 bank and their added walls), so bots walk around them. Sector 3 defenders used to be
 stuck there: bots-only balance figures measured before that change no longer hold.
 
+m5l3:
+
 | Sector | A | B |
 | --- | --- | --- |
 | 1. Town | Supply Depot | King Tiger |
 | 2. Bridgehead | Tower (collapses) | House |
 | 3. South bank | Detonator | Flak 88 |
+
+m1l2b, whose objectives are the tanks, truck and munitions of the map itself:
+
+| Sector | A | B |
+| --- | --- | --- |
+| 1. Depot road | Tiger | Supply Truck |
+| 2. Munitions hall | Tiger | Munitions Cache |
+| 3. Workshop | Panzer IV | Tiger Hull |
 
 ## Rules
 
@@ -24,7 +34,7 @@ stuck there: bots-only balance figures measured before that change no longer hol
 - Both objectives may be armed at the same time.
 - When both have exploded, the next sector opens after 18 s. Attackers win after the last one.
 - Defenders win when attackers have 0 tickets, none alive, and no bomb is live; or after
-  10 minutes in one sector with no bomb live. The Germans then blow the bridge.
+  10 minutes in one sector with no bomb live. On m5l3 the Germans then blow the bridge.
 
 ## Cvars
 
@@ -61,10 +71,12 @@ Every reader must supply the default when the cvar is empty. They stay commented
 ## Preset format
 
 `level.rush_def_count` and `level.rush_def[n][key]`, keys: `sector`, `id` ("A"/"B"),
-`label` (English, shown to players), `origin` (floor point), `angles` (yaw), `model`,
+`label` (English, shown to players), `angles` (yaw),
 `stand` (floor point where a player arms or defuses), `look` (point to aim at),
 `cover1`, `cover2` (floor points near the objective for guards and escorts), `radius`, `damage`,
-and optionally `exploder` and `exploder2` (map `#set`s to blow up) and `wreck` (targetname to remove).
+and optionally `model` and `origin` (prop to spawn, on the floor; without them the scenery of the
+map is the objective), `exploder` and `exploder2` (map `#set`s to blow up), `wreck` (targetname to
+remove) and `destroyed_hook` (unquoted script label, threaded when the objective explodes).
 
 `look` must stay clear of the prop: if the prop hides it from `stand`, nobody can arm it.
 

@@ -27,6 +27,10 @@ end
 
 tdmtype:
 
+	// Must be set before prespawn: the DMprecache modules test it.
+	if (int(getcvar "g_rush") == 1)
+		level.rush_active = 1
+
 	setcvar "g_obj_alliedtext1" "Map Name: M1L2B"
 	setcvar "g_obj_alliedtext2" ""
 	setcvar "g_obj_alliedtext3" "Sabotage the Motorpool"
@@ -43,6 +47,8 @@ tdmtype:
 	waitthread global/support/support.scr::soundcache
 
 	waitthread tdm_spawns
+	if (level.rush_active == 1)
+		waitthread global/feho/rush_presets/m1l2b.scr::add_spawns
 	waitthread set_da_stuff_up
 
 	level waittill prespawn
@@ -74,9 +80,18 @@ tdmtype:
 	// start squadmaker
 	exec global/squadmaker/squadmaker.scr
 
+	thread eventeams
+
+	// Rush has its own spawn points, and starts tickets.scr itself.
+	if (level.rush_active == 1)
+	{
+		exec global/feho/rush.scr
+		level.clockside = kills
+		end
+	}
+
 	thread setup
 	thread timer
-	thread eventeams
 	thread spawnswitch
 
 	// start tickets mode
@@ -387,7 +402,10 @@ set_da_stuff_up:
 	$jeep.origin = ( -2540.83 2297.01 -255.88 )
 	$jeep.angle = 40
 
-	$tank02 thread drive_pathtank $tank02_path 152 $tank02_drive_trigger
+	if (level.rush_active == 1)
+		waitthread global/feho/rush_presets/m1l2b.scr::prepare_map
+	else
+		$tank02 thread drive_pathtank $tank02_path 152 $tank02_drive_trigger
 
 	$radio1 loopsound m1l2b_radio1
 	$radio2 loopsound m1l2b_radio2
@@ -401,7 +419,11 @@ set_da_stuff_up:
 	$cutwire02 remove
 	$cutwire03 remove
 	$spotlight remove
-	$exploder remove
+	// The munitions shelf: Rush blows it up.
+	if (level.rush_active == 1)
+		exec global/exploder.scr
+	else
+		$exploder remove
 	$bomb01 remove
 	$bomb02 remove
 	$bomb03 remove
@@ -409,7 +431,6 @@ set_da_stuff_up:
 	$bomb05 remove
 	//$munitionscache remove
 	$explosion05_damage remove
-	$exploder remove
 
 end
 
