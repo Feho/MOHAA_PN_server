@@ -3,6 +3,9 @@ Battlefield-style tickets for team respawn maps.
 
 Deaths drain the victim team's tickets. When a team reaches 0 tickets, that
 team can no longer respawn. The team loses once no live players remain.
+
+Rush (rush.scr) reuses this file through level.tickets_infinite_team and
+level.tickets_start_override. Both are NIL in every other mode.
 */
 
 main:
@@ -43,6 +46,9 @@ init_tickets:
 
     if (local.start < 60)
         local.start = 60
+
+    if (level.tickets_start_override != NIL)
+        local.start = level.tickets_start_override
 
     level.tickets_start = local.start
     level.tickets_allies = local.start
@@ -110,7 +116,15 @@ event_player_disconnecting:
     waitthread check_ticket_winner
 end
 
+has_infinite_tickets local.team:
+    if (level.tickets_infinite_team != NIL && level.tickets_infinite_team == local.team)
+        end 1
+end 0
+
 remove_ticket local.team:
+    if (waitthread has_infinite_tickets local.team)
+        end
+
     if (local.team == "allies")
     {
         if (level.tickets_allies > 0)
@@ -157,6 +171,9 @@ remove_team_tickets local.team local.amount local.reason local.message:
         end
 
     if (local.amount <= 0)
+        end
+
+    if (waitthread has_infinite_tickets local.team)
         end
 
     for (local.i = 1; local.i <= local.amount; local.i++)
@@ -216,6 +233,12 @@ show_ticket_help local.player:
 
     local.player.tickets_help_shown = 1
 
+    if (level.rush_active == 1)
+    {
+        waitthread global/feho/rush.scr::show_help local.player
+        end
+    }
+
     for (local.i = 1; local.i <= 2; local.i++)
     {
         wait 15
@@ -248,6 +271,13 @@ check_ticket_winner:
     if (level.tickets_round_over == 1)
         end
 
+    // Rush must resolve a live bomb before the round can end.
+    if (level.rush_active == 1)
+    {
+        waitthread global/feho/rush.scr::check_end
+        end
+    }
+
     local.allies_alive = waitthread count_alive_team "allies"
     local.axis_alive = waitthread count_alive_team "axis"
 
@@ -261,6 +291,12 @@ update_clockside:
     // Keep level.clockside in sync with ticket state so the engine round-end
     // (driven by level.dmroundlimit) picks the right winner. "kills" tells the
     // engine to pick the team with more live members at expiration.
+    if (level.rush_active == 1)
+    {
+        level.clockside = level.rush_defenders
+        end
+    }
+
     if (level.tickets_allies > level.tickets_axis)
         level.clockside = "allies"
     else if (level.tickets_axis > level.tickets_allies)
@@ -332,6 +368,9 @@ tickets_hud_loop:
 end
 
 pulse_team_count local.team:
+    if (waitthread has_infinite_tickets local.team)
+        end
+
     if (local.team == "allies")
     {
         if (level.tickets_allies_pulsing == 1) end
@@ -424,6 +463,17 @@ update_ticket_hud:
     local.axis_tickets = level.tickets_axis
     local.allies_critical = waitthread is_critical_tickets level.tickets_allies
     local.axis_critical = waitthread is_critical_tickets level.tickets_axis
+
+    if (waitthread has_infinite_tickets "allies")
+    {
+        local.allies_tickets = " --"
+        local.allies_critical = 0
+    }
+    if (waitthread has_infinite_tickets "axis")
+    {
+        local.axis_tickets = "--"
+        local.axis_critical = 0
+    }
 
     huddraw_align (local.base + 4) "center" "bottom"
     huddraw_rect (local.base + 4) -249 (local.y - 1) 0 0

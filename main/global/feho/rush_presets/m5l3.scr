@@ -1,0 +1,207 @@
+// Rush preset for m5l3 (The Bridge): town, bridgehead, south bank.
+
+main:
+
+level.rush_sector_count = 3
+level.rush_sector_name[1] = "the town"
+level.rush_sector_name[2] = "the bridgehead"
+level.rush_sector_name[3] = "the south bank"
+level.rush_sector_hook = global/feho/rush_presets/m5l3.scr::start_sector
+level.rush_defended_hook = global/feho/rush_presets/m5l3.scr::blow_bridge
+
+level.rush_def_count = 6
+
+// West side of the crate.
+level.rush_def[1]["sector"] = 1
+level.rush_def[1]["id"] = "A"
+level.rush_def[1]["label"] = "Supply Depot"
+level.rush_def[1]["origin"] = ( 1875 2233 400 )
+level.rush_def[1]["angles"] = 0
+level.rush_def[1]["model"] = "models/static/indycrate.tik"
+level.rush_def[1]["look"] = ( 1842.5 2233 424 )
+level.rush_def[1]["stand"] = ( 1786 2233 400 )
+level.rush_def[1]["cover1"] = ( 1700 2120 400 )
+level.rush_def[1]["cover2"] = ( 1740 2320 400 )
+level.rush_def[1]["radius"] = 500
+level.rush_def[1]["damage"] = 200
+
+// North flank of $playertank. Its physics settles it about 18 units south of
+// the origin set in maps/m5l3.scr, so these points match the resting hull.
+level.rush_def[2]["sector"] = 1
+level.rush_def[2]["id"] = "B"
+level.rush_def[2]["label"] = "King Tiger"
+level.rush_def[2]["origin"] = ( -253.7 3864.8 376 )
+level.rush_def[2]["angles"] = 104
+level.rush_def[2]["model"] = "models/static/exp_crate1.tik"
+level.rush_def[2]["look"] = ( -253 3862 418 )
+level.rush_def[2]["stand"] = ( -266.5 3916.3 376 )
+level.rush_def[2]["cover1"] = ( -420 3930 376 )
+level.rush_def[2]["cover2"] = ( -274 4060 376 )
+level.rush_def[2]["radius"] = 500
+level.rush_def[2]["damage"] = 200
+
+// North wall of the tower, which collapses (exploder set 103). The west wall is in
+// full view of the bridge.
+level.rush_def[3]["sector"] = 2
+level.rush_def[3]["id"] = "A"
+level.rush_def[3]["label"] = "Tower"
+level.rush_def[3]["origin"] = ( 324 1920 400 )
+level.rush_def[3]["angles"] = 0
+level.rush_def[3]["model"] = "models/static/exp_crate1.tik"
+level.rush_def[3]["look"] = ( 280 1906 430 )
+level.rush_def[3]["stand"] = ( 280 1952 400 )
+level.rush_def[3]["cover1"] = ( 100 2000 416 )
+level.rush_def[3]["cover2"] = ( 380 1990 400 )
+level.rush_def[3]["radius"] = 500
+level.rush_def[3]["damage"] = 200
+level.rush_def[3]["exploder"] = 103
+
+// Inside the house west of the bridge.
+level.rush_def[4]["sector"] = 2
+level.rush_def[4]["id"] = "B"
+level.rush_def[4]["label"] = "House"
+level.rush_def[4]["origin"] = ( -962 1800 416 )
+level.rush_def[4]["angles"] = 90
+level.rush_def[4]["model"] = "models/static/indycrate.tik"
+level.rush_def[4]["look"] = ( -962 1833 440 )
+level.rush_def[4]["stand"] = ( -962 1890 416 )
+level.rush_def[4]["cover1"] = ( -850 1932 416 )
+level.rush_def[4]["cover2"] = ( -1000 2010 416 )
+level.rush_def[4]["radius"] = 450
+level.rush_def[4]["damage"] = 200
+
+// The plunger that would blow the bridge. Its platform goes with it (set 102).
+// Small radius: the Flak is only 670 units away.
+level.rush_def[5]["sector"] = 3
+level.rush_def[5]["id"] = "A"
+level.rush_def[5]["label"] = "Detonator"
+level.rush_def[5]["origin"] = ( -985 -22 392 )
+level.rush_def[5]["angles"] = 0
+level.rush_def[5]["model"] = "models/static/exp_crate1.tik"
+level.rush_def[5]["look"] = ( -948 -34 414 )
+level.rush_def[5]["stand"] = ( -948 -85 384 )
+level.rush_def[5]["cover1"] = ( -1080 -180 375 )
+level.rush_def[5]["cover2"] = ( -700 -100 383 )
+level.rush_def[5]["radius"] = 400
+level.rush_def[5]["damage"] = 200
+level.rush_def[5]["exploder"] = 102
+level.rush_def[5]["wreck"] = "plunger"
+
+// Behind the gun, seen from the bridge.
+level.rush_def[6]["sector"] = 3
+level.rush_def[6]["id"] = "B"
+level.rush_def[6]["label"] = "Flak 88"
+level.rush_def[6]["origin"] = ( -330 -190 378 )
+level.rush_def[6]["angles"] = 0
+level.rush_def[6]["model"] = "models/static/exp_crate1.tik"
+level.rush_def[6]["look"] = ( -292 -200 420 )
+level.rush_def[6]["stand"] = ( -292 -250 380 )
+level.rush_def[6]["cover1"] = ( -420 -280 372 )
+level.rush_def[6]["cover2"] = ( -180 -260 392 )
+level.rush_def[6]["radius"] = 400
+level.rush_def[6]["damage"] = 200
+level.rush_def[6]["wreck"] = "rush_flak"
+
+end 1
+
+// Called by rush.scr when a sector is set up. Sector 1 uses the normal spawns, minus the closest ones.
+start_sector local.sector:
+    if (local.sector == 1)
+    {
+        // X9-X15 are on the north bank, much closer to the objectives than the
+        // attackers' spawns.
+        waitthread toggle "X" 9 15 0
+        // Static copy: the usable gun is removed by the map script.
+        spawn script_model model "models/statweapons/flak88base.tik" origin ( -292 -156 392 ) targetname "rush_flak"
+        spawn script_model model "models/statweapons/flak88turret.tik" origin ( -292 -156 448 ) targetname "rush_flak"
+        // Solid, it would block the way off the bridge for bots.
+        for (local.i = 1; local.i <= $rush_flak.size; local.i++)
+            $rush_flak[local.i] notsolid
+    }
+    else if (local.sector == 2)
+    {
+        waitthread toggle "A" 1 15 0
+        waitthread toggle "Q" 1 10 1
+        // From the bridge itself the defenders are back too fast to be beaten.
+        waitthread toggle "X" 1 15 0
+        waitthread toggle "Y" 1 10 1
+        // Closes the south end of the bridge until now.
+        $tankclip notsolid
+    }
+    else if (local.sector == 3)
+    {
+        waitthread toggle "Q" 1 10 0
+        waitthread toggle "R" 1 12 1
+        waitthread toggle "Y" 1 10 0
+        waitthread toggle "XX" 1 15 1
+    }
+end
+
+toggle local.prefix local.first local.last local.on:
+    for (local.i = local.first; local.i <= local.last; local.i++)
+    {
+        local.name = local.prefix + local.i
+        if (local.on == 1)
+            $(local.name) enablespawn
+        else
+            $(local.name) disablespawn
+    }
+end
+
+// Called by maps/m5l3.scr before prespawn: the engine lists the spawn points once,
+// at that moment, and ignores any created later.
+add_spawns:
+    // Q: street east of the King Tiger and the depot, both out of sight of the
+    // bridge (sector 2). R: bridgehead (sector 3).
+    waitthread add_spawn allied "Q1" ( 465 3686 325 ) 180
+    waitthread add_spawn allied "Q2" ( 686 3688 303 ) 180
+    waitthread add_spawn allied "Q3" ( 812 3721 291 ) 180
+    waitthread add_spawn allied "Q4" ( 1098 3884 288 ) 180
+    waitthread add_spawn allied "Q5" ( 1350 2250 402 ) 180
+    waitthread add_spawn allied "Q6" ( 1274 2190 402 ) 180
+    waitthread add_spawn allied "Q7" ( 1551 2152 402 ) 180
+    waitthread add_spawn allied "Q8" ( 1696 2432 402 ) 180
+    waitthread add_spawn allied "Q9" ( 1768 2009 402 ) 180
+    waitthread add_spawn allied "Q10" ( 1798 2251 402 ) 180
+    waitthread add_spawn allied "R1" ( -156 3096 380 ) -100
+    waitthread add_spawn allied "R2" ( -253 2897 380 ) -95
+    waitthread add_spawn allied "R3" ( -292 2073 377 ) -95
+    waitthread add_spawn allied "R4" ( -455 2708 378 ) -90
+    waitthread add_spawn allied "R5" ( -317 2300 378 ) -90
+    waitthread add_spawn allied "R6" ( -117 2697 396 ) -100
+    waitthread add_spawn allied "R7" ( -673 2013 394 ) -60
+    waitthread add_spawn allied "R8" ( -738 1732 394 ) -20
+    waitthread add_spawn allied "R9" ( -104 1863 396 ) -130
+    waitthread add_spawn allied "R10" ( -27 1627 399 ) -170
+    waitthread add_spawn allied "R11" ( -967 1609 418 ) 40
+    waitthread add_spawn allied "R12" ( -441 2500 378 ) -90
+
+    // Y: south bank, behind the bridge (sector 2).
+    waitthread add_spawn axis "Y1" ( -397 -860 402 ) 90
+    waitthread add_spawn axis "Y2" ( -244 -938 402 ) 90
+    waitthread add_spawn axis "Y3" ( -255 -614 402 ) 90
+    waitthread add_spawn axis "Y4" ( -317 -385 402 ) 90
+    waitthread add_spawn axis "Y5" ( -359 -1247 402 ) 90
+    waitthread add_spawn axis "Y6" ( -268 -1100 402 ) 90
+    waitthread add_spawn axis "Y7" ( -127 -1248 402 ) 90
+    waitthread add_spawn axis "Y8" ( -317 -1400 402 ) 90
+    waitthread add_spawn axis "Y9" ( -18 -1085 402 ) 90
+    waitthread add_spawn axis "Y10" ( -160 -1540 402 ) 90
+end
+
+add_spawn local.side local.name local.origin local.angle:
+    if (local.side == "allied")
+        spawn info_player_allied origin local.origin angle local.angle targetname local.name
+    else
+        spawn info_player_axis origin local.origin angle local.angle targetname local.name
+    $(local.name) disablespawn
+end
+
+// The defence held: the Germans blow the bridge.
+blow_bridge:
+    thread global/exploder.scr::explode 101
+    wait 2
+    for (local.set = 301; local.set <= 308; local.set++)
+        thread global/exploder.scr::explode local.set
+    wait 5
+end

@@ -3,6 +3,9 @@ if(level.loaded != 1)
 	exec soundfix/mapswitch.scr
 }
 
+// Undo the round limit of a Rush round that a map change cut short.
+waitthread global/feho/rush.scr::restore_roundlimit
+
 cache models/weapons/colt45.tik
 cache models/weapons/p38.tik
 cache models/weapons/silencedpistol.tik

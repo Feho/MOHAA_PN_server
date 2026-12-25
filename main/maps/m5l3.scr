@@ -27,6 +27,10 @@ end
 
 tdmtype:
 
+	// Must be set before prespawn: the DMprecache modules test it.
+	if (int(getcvar "g_rush") == 1)
+		level.rush_active = 1
+
 	setcvar "g_obj_alliedtext1"   "Map Name: M5L3" 
 	setcvar "g_obj_alliedtext2" ""
 	setcvar "g_obj_alliedtext3"    "The Bridge"
@@ -42,10 +46,14 @@ tdmtype:
 	setcvar "timelimit" "14" 
 
 	waitthread tdm_spawns
+	if (level.rush_active == 1)
+		waitthread global/feho/rush_presets/m5l3.scr::add_spawns
 
 	// load support gun sounds
 	waitthread global/support/support.scr::soundcache
 	
+	// draws the missing walls of eight houses; must run before exploder.scr
+	waitthread global/feho/m5l3_facades.scr::main
 	exec global/exploder.scr
 	
 	
@@ -67,8 +75,11 @@ tdmtype:
 	// start squadmaker
 	exec global/squadmaker/squadmaker.scr
 
-	// start tickets mode
-	exec global/feho/tickets.scr
+	// start tickets mode (rush.scr starts it too)
+	if (level.rush_active == 1)
+		exec global/feho/rush.scr
+	else
+		exec global/feho/tickets.scr
 
 	$tankclip.origin = ( -430.51 -56.42 381.42 )
 	$tankclip2 notsolid
@@ -115,6 +126,8 @@ ffatype:
 	
 	waitthread ffa_spawns
 
+	// draws the missing walls of eight houses; must run before exploder.scr
+	waitthread global/feho/m5l3_facades.scr::main
 	exec global/exploder.scr::main
 
 	level waittill prespawn
@@ -204,7 +217,7 @@ tdm_spawns:
 
 	spawn info_player_axis "origin" "-1439.27 -1820.73 392.13" "angle" "7" "targetname" "XX11"
 	spawn info_player_axis "origin" "-1493.28 -1178.69 392.13" "angle" "82" "targetname" "XX12"
-	spawn info_player_axis "origin" "-1350.47 -1155.43 392.13" "angle" "142" "targetname" "XX13"
+	spawn info_player_axis "origin" "-1540 -1155.43 392.13" "angle" "142" "targetname" "XX13"
 	spawn info_player_axis "origin" "-1649.25 -1672.79 392.13" "angle" "54" "targetname" "XX14"
 	spawn info_player_axis "origin" "1080.48 -2316.03 392.13" "angle" "146" "targetname" "XX15"
 
@@ -299,7 +312,7 @@ ffa_spawns:
 	spawn info_player_deathmatch "origin" "1568.87 2496.88 400.13" "angle" "-121"
 	spawn info_player_deathmatch "origin" "1161.34 1951.26 880.13" "angle" "-129"
 
-	spawn info_player_deathmatch "origin" "291.93 -1153.15 392.13" "angle" "147"
+	spawn info_player_deathmatch "origin" "291.93 -1085 392.13" "angle" "147"
 	spawn info_player_deathmatch "origin" "-1489.35 -919.96 392.13" "angle" "87"
 	spawn info_player_deathmatch "origin" "-4724.32 -149.29 392.13" "angle" "30"
 	spawn info_player_deathmatch "origin" "-2223.49 -746.56 456.13" "angle" "39"

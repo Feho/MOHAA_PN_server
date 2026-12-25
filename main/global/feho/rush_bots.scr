@@ -1,0 +1,378 @@
+// Rush bot orders. Personal orders expire after 2s, so they are renewed every
+// tick. Each objective owns six slots: 1 planter, 2-3 escorts (attackers),
+// 4 defuser, 5 its backup, 6 guard (defenders). All per-bot state lives on the
+// bot entity, so a bot that leaves takes its state with it.
+main:
+    if (level.rushbot_generation == NIL)
+        level.rushbot_generation = 0
+    level.rushbot_generation++
+    local.generation = level.rushbot_generation
+    if (level.rushbot_tick == NIL)
+        level.rushbot_tick = 0
+    level.rushbot_team[1] = level.rush_attackers
+    level.rushbot_team[2] = level.rush_defenders
+    // With an odd quota one objective gets the extra escort: vary it per round.
+    level.rushbot_first = randomint(level.rush_obj_count)
+    level.rushbot_trap_count = 0
+    local.next_report = 0
+
+    while (level.rush_phase != "over" && level.rushbot_generation == local.generation)
+    {
+        level.rushbot_tick++
+        // The slots of a finished sector carry over to the next one.
+        if (level.rushbot_sector != level.rush_sector)
+        {
+            level.rushbot_sector = level.rush_sector
+            level.rushbot_human_since = NIL
+            level.rushbot_first = randomint(level.rush_obj_count)
+        }
+        level.rushbot_debug = int(getcvar "rush_debug")
+        waitthread collect
+        waitthread order_attackers
+        waitthread order_defenders
+        waitthread release_unassigned
+        if (level.rushbot_debug == 1 && level.time >= local.next_report)
+        {
+            local.next_report = level.time + 5
+            waitthread report
+        }
+        wait 0.5
+    }
+
+    // A newer instance has adopted the bots.
+    if (level.rushbot_generation != local.generation) end
+    level.rushbot_tick++
+    waitthread release_unassigned
+    if (level.rushbot_debug == 1)
+        println "[rush_bots] stopped t=" level.time
+end
+
+// One pass over the players: usable bots and living humans per side, plus the
+// current holder of each slot.
+collect:
+    for (local.s = 1; local.s <= level.rush_obj_count * 6; local.s++)
+        level.rushbot_holder[local.s] = NIL
+    for (local.t = 1; local.t <= 2; local.t++)
+    {
+        level.rushbot_count[local.t] = 0
+        level.rushbot_humans[local.t] = 0
+    }
+
+    for (local.i = 1; local.i <= $player.size; local.i++)
+    {
+        local.p = $player[local.i]
+        if (!local.p) continue
+        local.t = 0
+        if (isalive local.p && !local.p.isSpectator)
+        {
+            if (local.p.dmteam == level.rushbot_team[1]) local.t = 1
+            else if (local.p.dmteam == level.rushbot_team[2]) local.t = 2
+        }
+
+        if (!isBot local.p)
+        {
+            if (local.t != 0)
+            {
+                level.rushbot_humans[local.t]++
+                level.rushbot_human[local.t][level.rushbot_humans[local.t]] = local.p
+            }
+            continue
+        }
+
+        if (local.t != 0 && local.p.is_honeypot != 1)
+        {
+            level.rushbot_count[local.t]++
+            level.rushbot_bot[local.t][level.rushbot_count[local.t]] = local.p
+        }
+        else
+            local.t = 0
+
+        if (local.p.rushbot_slot != NIL)
+        {
+            if (level.rushbot_debug == 1 && local.t == 0)
+                println "[rush_bots] died bot=" local.p.entnum " side=" local.p.rushbot_side " kind=" local.p.rushbot_kind " dist=" (int(vector_length(local.p.origin - local.p.rushbot_pos))) " t=" level.time
+            if (local.t == 0 || local.p.rushbot_side != local.t || local.p.isHoldingPosition == 1)
+                waitthread release local.p
+            else
+                level.rushbot_holder[local.p.rushbot_slot] = local.p
+        }
+    }
+
+    for (local.t = 1; local.t <= 2; local.t++)
+    {
+        level.rushbot_quota[local.t] = level.rushbot_count[local.t] / 2
+        // Half of one bot would leave the team without any objective play.
+        if (level.rushbot_count[local.t] == 1)
+            level.rushbot_quota[local.t] = 1
+        level.rushbot_used[local.t] = 0
+    }
+end
+
+order_attackers:
+    for (local.i = 1; local.i <= level.rush_obj_count; local.i++)
+    {
+        local.n = waitthread rotate local.i
+        local.obj = level.rush_obj[local.n]
+        if (local.obj && local.obj.exploded != 1 && local.obj.live != 1)
+            waitthread interact 1 local.n 1 plant
+    }
+    // A bomb that is already ticking is worth more than an escort.
+    for (local.live = 1; local.live >= 0; local.live--)
+    {
+        for (local.kind = 2; local.kind <= 3; local.kind++)
+            waitthread cover_all 1 local.kind local.live
+    }
+end
+
+order_defenders:
+    for (local.i = 1; local.i <= level.rush_obj_count; local.i++)
+    {
+        local.n = waitthread rotate local.i
+        local.obj = level.rush_obj[local.n]
+        if (local.obj && local.obj.exploded != 1 && local.obj.live == 1)
+            waitthread interact 2 local.n 4 defuse
+    }
+    waitthread cover_all 2 5 1
+    waitthread cover_all 2 6 0
+    waitthread cover_all 2 6 1
+    // Spare quota keeps a second defender close: the spawns are 10-17s away.
+    waitthread cover_all 2 5 0
+end
+
+rotate local.i:
+    local.n = local.i + level.rushbot_first
+    if (local.n > level.rush_obj_count)
+        local.n = local.n - level.rush_obj_count
+end local.n
+
+cover_all local.t local.kind local.live:
+    for (local.i = 1; local.i <= level.rush_obj_count; local.i++)
+    {
+        local.n = waitthread rotate local.i
+        local.obj = level.rush_obj[local.n]
+        if (!local.obj || local.obj.exploded == 1) continue
+        if (local.live == 1 && local.obj.live != 1) continue
+        if (local.live == 0 && local.obj.live == 1) continue
+        local.pos = local.obj.cover1
+        if (local.kind == 3 || local.kind == 5)
+            local.pos = local.obj.cover2
+        waitthread fill local.t local.n local.kind guard local.pos
+    }
+end
+
+interact local.t local.n local.kind local.task:
+    local.obj = level.rush_obj[local.n]
+    if (!local.obj.trigger) end
+    // A bot already holding USE keeps going when a human walks up.
+    local.holder = level.rushbot_holder[((local.n - 1) * 6 + local.kind)]
+    if (!(local.holder && local.obj.user == local.holder))
+    {
+        if (waitthread human_near local.t local.obj.stand local.obj.live)
+        {
+            // An idle human must not block arming for the whole round.
+            if (local.obj.live == 1 || level.rushbot_human_since[local.n] == NIL)
+                level.rushbot_human_since[local.n] = level.time
+            if (level.time - level.rushbot_human_since[local.n] < 15) end
+        }
+        else
+            level.rushbot_human_since[local.n] = NIL
+    }
+    waitthread fill local.t local.n local.kind local.task local.obj.stand
+end
+
+// Next to a live bomb only a human who holds USE counts: a bystander must not
+// cost the team the objective.
+human_near local.t local.pos local.using:
+    for (local.i = 1; local.i <= level.rushbot_humans[local.t]; local.i++)
+    {
+        local.p = level.rushbot_human[local.t][local.i]
+        if (local.p && vector_within local.p.origin local.pos 160)
+        {
+            if (local.using != 1 || local.p.useheld == 1) end 1
+        }
+    }
+end 0
+
+// Give one slot to a bot and renew its order, within the side's quota.
+fill local.t local.n local.kind local.task local.pos:
+    if (level.rushbot_used[local.t] >= level.rushbot_quota[local.t]) end
+    local.obj = level.rush_obj[local.n]
+    local.slot = (local.n - 1) * 6 + local.kind
+    local.bot = waitthread choose local.t local.pos local.slot local.kind local.obj.user
+    if (!local.bot) end
+
+    local.d = vector_length (local.bot.origin - local.pos)
+    if (local.bot.rushbot_slot != local.slot || local.bot.rushbot_pos != local.pos)
+    {
+        if (level.rushbot_debug == 1)
+            println "[rush_bots] " local.obj.id " " local.task " bot=" local.bot.entnum " side=" local.t " dist=" (int(local.d)) " t=" level.time
+        local.bot.rushbot_slot = local.slot
+        local.bot.rushbot_kind = local.kind
+        local.bot.rushbot_side = local.t
+        local.bot.rushbot_pos = local.pos
+        local.bot.rushbot_best = local.d
+        local.bot.rushbot_progress = level.time
+        local.bot.rushbot_from = local.bot.origin
+        local.bot.rushbot_since = level.time
+    }
+    else if (local.d < local.bot.rushbot_best - 32)
+    {
+        local.bot.rushbot_best = local.d
+        local.bot.rushbot_progress = level.time
+    }
+    else
+    {
+        // Standing at the objective without using it is a stall too.
+        if (local.task == guard)
+            local.busy = local.d < 128
+        else
+            local.busy = (local.obj.user == local.bot || local.bot.useheld == 1)
+        // A bot that never left the area where it got the order, without a
+        // fight, is boxed in: 12s of a 45s fuse is too long to find that out.
+        if (local.bot.fireheld == 1)
+            local.bot.rushbot_since = level.time
+        local.boxed = level.time - local.bot.rushbot_since >= 6 && local.d > 256 && vector_within local.bot.origin local.bot.rushbot_from 200
+        if (local.busy)
+            local.bot.rushbot_progress = level.time
+        else if (local.boxed || level.time - local.bot.rushbot_progress >= 12)
+        {
+            if (level.rushbot_debug == 1)
+                println "[rush_bots] stuck " local.obj.id " " local.task " bot=" local.bot.entnum " dist=" (int(local.d)) " at=" local.bot.origin " t=" level.time
+            if (local.boxed && local.d > 1000)
+                waitthread remember_trap local.bot.origin
+            local.bot.rushbot_banned_until = level.time + 20
+            waitthread release local.bot
+            end
+        }
+    }
+
+    local.bot.rushbot_given = level.rushbot_tick
+    level.rushbot_used[local.t]++
+    // The engine lets a defuse order, but not a guard order, ignore distractions.
+    // Without a use target it only makes the backup run to its cover point.
+    if (local.kind == 5 && local.obj.live == 1 && local.d >= 128)
+        level bot_setobjective local.bot defuse local.pos local.obj.look
+    else if (local.task == guard)
+        level bot_setobjective local.bot guard local.pos local.obj.look
+    else
+        level bot_setobjective local.bot local.task local.pos local.obj.look local.obj.trigger
+end
+
+// Sticky nearest-bot choice. A bot may be promoted from a less urgent slot (the
+// backup replaces a dead defuser) but never taken from the same job elsewhere.
+choose local.t local.pos local.slot local.kind local.user:
+    local.current = level.rushbot_holder[local.slot]
+    if (local.current && local.current.rushbot_given == level.rushbot_tick)
+        local.current = NIL
+    if (local.current)
+    {
+        if (local.current == local.user || level.time < local.current.rushbot_reselect)
+            end local.current
+    }
+
+    local.best = NIL
+    local.distance = 999999
+    for (local.i = 1; local.i <= level.rushbot_count[local.t]; local.i++)
+    {
+        local.b = level.rushbot_bot[local.t][local.i]
+        if (!local.b || local.b.rushbot_given == level.rushbot_tick || local.b.isHoldingPosition == 1)
+            continue
+        if (local.b.rushbot_banned_until != NIL && level.time < local.b.rushbot_banned_until)
+            continue
+        local.d = vector_length (local.b.origin - local.pos)
+        if (local.current && local.b == local.current)
+            local.d = local.d - 200     // avoid swapping two bots at similar distances
+        else if (local.b.rushbot_slot != NIL && local.b.rushbot_kind == local.kind)
+            continue
+        // The nearest bot is often one that just spawned in a known trap.
+        if (local.d < local.distance && local.b != local.current)
+        {
+            if (waitthread in_trap local.b.origin)
+                local.d = local.d + 2000
+        }
+        if (local.d < local.distance)
+        {
+            local.distance = local.d
+            local.best = local.b
+        }
+    }
+    if (local.best)
+    {
+        // A fuse is short: let the backup take over quickly from a pinned defuser.
+        if (local.kind == 4)
+            local.best.rushbot_reselect = level.time + 3
+        else
+            local.best.rushbot_reselect = level.time + 12
+    }
+end local.best
+
+// Some spawn areas have no reliable way out for bots. Learn them during the
+// round, and forget them after a while: a firefight can look the same.
+remember_trap local.pos:
+    local.free = 0
+    for (local.i = 1; local.i <= 8; local.i++)
+    {
+        if (local.i > level.rushbot_trap_count)
+        {
+            level.rushbot_trap_count = local.i
+            level.rushbot_trap_until[local.i] = 0
+        }
+        if (level.time >= level.rushbot_trap_until[local.i])
+        {
+            if (local.free == 0) local.free = local.i
+        }
+        else if (vector_within local.pos level.rushbot_trap[local.i] 200)
+        {
+            level.rushbot_trap_until[local.i] = level.time + 90
+            end
+        }
+    }
+    if (local.free == 0) end
+    level.rushbot_trap[local.free] = local.pos
+    level.rushbot_trap_until[local.free] = level.time + 90
+    if (level.rushbot_debug == 1)
+        println "[rush_bots] trap learned at=" local.pos " t=" level.time
+end
+
+in_trap local.pos:
+    for (local.i = 1; local.i <= level.rushbot_trap_count; local.i++)
+    {
+        if (level.time < level.rushbot_trap_until[local.i] && vector_within local.pos level.rushbot_trap[local.i] 200)
+            end 1
+    }
+end 0
+
+release_unassigned:
+    for (local.i = 1; local.i <= $player.size; local.i++)
+    {
+        local.p = $player[local.i]
+        if (local.p && local.p.rushbot_slot != NIL && local.p.rushbot_given != level.rushbot_tick)
+            waitthread release local.p
+    }
+end
+
+release local.bot:
+    local.bot.rushbot_slot = NIL
+    if (isBot local.bot)
+        level bot_setobjective local.bot clear
+end
+
+report:
+    println "[rush_bots] orders att=" level.rushbot_used[1] "/" level.rushbot_count[1] " def=" level.rushbot_used[2] "/" level.rushbot_count[2] " t=" level.time
+    for (local.n = 1; local.n <= level.rush_obj_count; local.n++)
+    {
+        local.obj = level.rush_obj[local.n]
+        if (!local.obj || local.obj.live != 1) continue
+        local.bot = NIL
+        for (local.i = 1; local.i <= level.rushbot_count[2]; local.i++)
+        {
+            local.b = level.rushbot_bot[2][local.i]
+            if (local.b && local.b.rushbot_slot == ((local.n - 1) * 6 + 4)) local.bot = local.b
+        }
+        local.left = int(local.obj.explode_at - level.time)
+        if (local.bot)
+            println "[rush_bots] live " local.obj.id " left=" local.left " defuser=" local.bot.entnum " dist=" (int(vector_length(local.bot.origin - local.obj.stand))) " use=" local.bot.useheld " t=" level.time
+        else
+            println "[rush_bots] live " local.obj.id " left=" local.left " defuser=none t=" level.time
+    }
+end

@@ -1,0 +1,316 @@
+/*
+Rush objective: prop, explosive, arm / defuse / fuse / explosion.
+Contract: docs/rush_mode.md. Map data: rush_presets/<map>.scr.
+
+All state lives on the explosive entity, because both objectives of a sector
+can be live at the same time. One loop per objective owns every transition,
+so a defuse and an explosion can never both happen.
+
+  local.obj = waitthread global/feho/rush_objective.scr::spawn_objective <n>
+*/
+
+main:
+end
+
+spawn_objective local.n:
+    if (level.rush_def == NIL || level.rush_def[local.n] == NIL)
+    {
+        println ("[rush] ERROR no objective definition " + local.n)
+        end NIL
+    }
+    waitthread register_sounds
+
+    local.def = level.rush_def[local.n]
+    local.angles = ( 0 local.def["angles"] 0 )
+
+    local.prop = spawn script_model model local.def["model"] origin local.def["origin"]
+    local.prop.angles = local.angles
+
+    // The explosive is the objective entity. It sits on the aim point.
+    local.obj = spawn script_model model "models/items/pulse_explosive.tik" origin local.def["look"]
+    local.obj.angles = local.angles
+    local.obj notsolid
+
+    local.obj.id = local.def["id"]
+    local.obj.label = local.def["label"]
+    local.obj.stand = local.def["stand"]
+    local.obj.look = local.def["look"]
+    local.obj.cover1 = local.def["cover1"]
+    local.obj.cover2 = local.def["cover2"]
+    local.obj.live = 0
+    local.obj.exploded = 0
+    local.obj.explode_at = 0
+    local.obj.user = NIL
+
+    local.obj.rush_prop = local.prop
+    local.obj.rush_planter = NIL
+    local.obj.rush_radius = local.def["radius"]
+    local.obj.rush_damage = local.def["damage"]
+    local.obj.rush_exploder = local.def["exploder"]
+    local.obj.rush_wreck = local.def["wreck"]
+    local.obj.rush_arm_time = waitthread read_time "rush_arm_time" 5.0
+    local.obj.rush_defuse_time = waitthread read_time "rush_defuse_time" 6.0
+    local.obj.rush_fuse_time = waitthread read_time "rush_fuse_time" 45.0
+
+    // A point in open air between the prop and the player. The explosive itself
+    // touches a solid hull, which would block the blast and collapse the beam.
+    local.out = local.obj.stand - local.obj.look
+    local.out = vector_normalize ( local.out[0] local.out[1] 0 )
+    local.obj.rush_front = local.obj.look + local.out * 16 + ( 0 0 8 )
+
+    // Bots need a use target in front of their eyes. Progress itself is polled
+    // from USE being held, because a trigger drops presses during its cooldown.
+    local.obj.trigger = spawn trigger_use origin local.obj.look
+    local.obj.trigger setsize ( -40 -40 -40 ) ( 40 40 48 )
+
+    local.obj.rush_marker = waitthread global/feho/obj_marker.scr::spawn_at local.obj.rush_front "textures/hud/explosives.tga"
+
+    local.obj thread objective_loop
+end local.obj
+
+read_time local.name local.default:
+    local.value = waitthread global/feho/xp.scr::configured_float local.name local.default
+    if (local.value <= 0)
+        local.value = local.default
+end local.value
+
+// Stock aliases for these sounds are limited to dm and obj maps.
+register_sounds:
+    if (level.rush_objective_sounds == 1)
+        end
+    level.rush_objective_sounds = 1
+
+    // Never remove it: its destructor resets the whole script VM.
+    local.master = spawn ScriptMaster
+    local.master aliascache final_countdown sound/items/final_countdown.wav soundparms 1.3 0.0 1.0 0.0 10000 10000 local loaded maps "m dm moh obj"
+    local.master aliascache plantbomb1 sound/items/Item_BangaloreAssemble_01.wav soundparms 1.0 0.0 1.0 0.0 100 2000 item loaded maps "m dm moh obj"
+    local.master aliascache dfr_objective_o1 sound/dialogue/Multiplayer/a/AMdfr_o_04a.wav soundparms 1.2 0.0 1.0 0.0 10000 10000 local loaded maps "m dm moh obj"
+    local.master aliascache dfr_objective_o2 sound/dialogue/Multiplayer/a/AMdfr_o_06h.WAV soundparms 1.2 0.0 1.0 0.0 10000 10000 local loaded maps "m dm moh obj"
+    local.master aliascache den_objective_o1 sound/dialogue/Multiplayer/g/GRden_o_04a.wav soundparms 1.2 0.0 1.0 0.0 10000 10000 local loaded maps "m dm moh obj"
+    local.master aliascache den_objective_o2 sound/dialogue/Multiplayer/g/GRden_o_06c.wav soundparms 1.2 0.0 1.0 0.0 10000 10000 local loaded maps "m dm moh obj"
+    local.master aliascache dfr_diffused_d1 sound/dialogue/Multiplayer/a/AMdfr_o_09h.wav soundparms 1.2 0.0 1.0 0.0 10000 10000 local loaded maps "m dm moh obj"
+    local.master aliascache dfr_diffused_d2 sound/dialogue/Multiplayer/a/AMdfr_o_10a.WAV soundparms 1.2 0.0 1.0 0.0 10000 10000 local loaded maps "m dm moh obj"
+    local.master aliascache den_diffused_d1 sound/dialogue/Multiplayer/g/GRden_o_09a.wav soundparms 1.2 0.0 1.0 0.0 10000 10000 local loaded maps "m dm moh obj"
+    local.master aliascache den_diffused_d2 sound/dialogue/Multiplayer/g/GRden_o_10c.wav soundparms 1.2 0.0 1.0 0.0 10000 10000 local loaded maps "m dm moh obj"
+end
+
+// Runs on the objective until it explodes or the round is over.
+objective_loop:
+    while (level.rush_phase != "over")
+    {
+        if (self.live == 1)
+        {
+            if (level.time >= self.explode_at)
+            {
+                waitthread explode
+                end
+            }
+            if (self.rush_final != 1 && level.time >= self.explode_at - 10)
+            {
+                self.rush_final = 1
+                self stoploopsound
+                self loopsound final_countdown
+            }
+        }
+        if (level.rush_phase == "live")
+            waitthread update_user
+        wait 0.1
+    }
+
+    waitthread release_user
+    if (self.live == 1)
+    {
+        self stoploopsound
+        self.live = 0
+        level.bombs_planted--
+    }
+end
+
+update_user:
+    if (self.live == 1)
+    {
+        local.team = level.rush_defenders
+        local.duration = self.rush_defuse_time
+    }
+    else
+    {
+        local.team = level.rush_attackers
+        local.duration = self.rush_arm_time
+    }
+
+    local.valid = waitthread can_use self.user local.team
+    if (local.valid == 1)
+    {
+        // A human takes over from a bot, without its progress.
+        if (isBot self.user)
+        {
+            local.human = waitthread find_user local.team 0
+            if (local.human)
+                waitthread claim local.human local.duration
+        }
+    }
+    else
+    {
+        waitthread release_user
+        local.next = waitthread find_user local.team 0
+        if (!local.next)
+            local.next = waitthread find_user local.team 1
+        if (!local.next)
+            end
+        waitthread claim local.next local.duration
+    }
+
+    if (level.time - self.rush_use_since < local.duration)
+        end
+
+    local.player = self.user
+    self.user = NIL
+    if (self.live == 1)
+        waitthread defuse local.player
+    else
+        waitthread arm local.player
+end
+
+claim local.player local.duration:
+    self.user = local.player
+    self.rush_use_since = level.time
+    if (!isBot local.player)
+        local.player stopwatch (int(local.duration))
+end
+
+release_user:
+    if (self.user && !isBot self.user)
+        self.user stopwatch 0
+    self.user = NIL
+end
+
+can_use local.player local.team:
+    if (!local.player)
+        end 0
+    if (local.player.useheld != 1 || !isalive local.player || local.player.dmteam != local.team)
+        end 0
+    // cansee measures distance on the horizontal plane only.
+    if (!(vector_within local.player.origin self.origin 128))
+        end 0
+    if (local.player cansee self 60 128)
+        end 1
+end 0
+
+find_user local.team local.bots:
+    for (local.i = 1; local.i <= $player.size; local.i++)
+    {
+        local.player = $player[local.i]
+        if (!local.player || local.player.useheld != 1)
+            continue
+        local.is_bot = isBot local.player
+        if (local.is_bot != local.bots)
+            continue
+        local.valid = waitthread can_use local.player local.team
+        if (local.valid == 1)
+            end local.player
+    }
+end NIL
+
+arm local.player:
+    self.rush_planter = local.player
+    self.rush_final = 0
+    self.explode_at = level.time + self.rush_fuse_time
+    self.live = 1
+    level.bombs_planted++
+
+    self model "models/items/explosive.tik"
+    self notsolid
+    if (level.rush_attackers == "allies")
+        self playsound dfr_objective_o
+    else
+        self playsound den_objective_o
+    self playsound plantbomb
+    self loopsound bombtick
+
+    println ("[rush] armed " + self.id + (waitthread log_tail local.player))
+    local.amount = waitthread global/feho/xp.scr::configured_amount "xp_rush_arm" 100
+    thread global/feho/xp.scr::award_xp local.player local.amount "OBJECTIVE ARMED"
+    thread global/feho/rush.scr::on_armed self local.player
+end
+
+defuse local.player:
+    self.live = 0
+    self.rush_planter = NIL
+    level.bombs_planted--
+
+    self stoploopsound
+    self model "models/items/pulse_explosive.tik"
+    self notsolid
+    if (level.rush_defenders == "allies")
+        self playsound dfr_diffused_d
+    else
+        self playsound den_diffused_d
+
+    println ("[rush] defused " + self.id + (waitthread log_tail local.player))
+    local.amount = waitthread global/feho/xp.scr::configured_amount "xp_rush_defuse" 150
+    thread global/feho/xp.scr::award_xp local.player local.amount "OBJECTIVE DEFUSED"
+    thread global/feho/rush.scr::on_defused self local.player
+end
+
+log_tail local.player:
+    local.text = " by=" + local.player.entnum + " bot=" + (isBot local.player) + " t=" + level.time
+end local.text
+
+explode:
+    waitthread release_user
+    self.exploded = 1
+    self.live = 0
+    local.planter = self.rush_planter
+
+    println ("[rush] exploded " + self.id + " t=" + level.time)
+    thread global/feho/rush.scr::on_exploded self local.planter
+    local.amount = waitthread global/feho/xp.scr::configured_amount "xp_rush_destroy" 200
+    thread global/feho/xp.scr::award_xp local.planter local.amount "OBJECTIVE DESTROYED"
+
+    self stoploopsound
+    self hide
+    if (self.trigger)
+        self.trigger remove
+    if (self.rush_marker)
+        self.rush_marker thread global/feho/obj_marker.scr::kill
+    if (self.rush_prop)
+    {
+        self.rush_prop notsolid
+        self.rush_prop remove
+    }
+
+    // Scripted destruction of the map, and scenery that goes with the objective.
+    if (self.rush_exploder != NIL)
+        exec global/exploder.scr::explode self.rush_exploder
+    if (self.rush_wreck != NIL && $(self.rush_wreck))
+        $(self.rush_wreck) remove
+
+    thread blast_effects self.rush_front
+    radiusdamage self.rush_front self.rush_damage self.rush_radius
+
+    // Let rush.scr decide the winner before the engine may apply the time limit.
+    wait 0.5
+    level.bombs_planted--
+end
+
+blast_effects local.origin:
+    local.blast1 = spawn models/animate/fx_mortar_dirt.tik scale 1.5 origin local.origin
+    local.blast1 playsound arty_exp_sand
+    local.blast1 anim start
+    local.blast2 = spawn models/animate/fx_mortar_dirt.tik scale 1.2 origin (local.origin + ( 30 0 0 ))
+    local.blast2 anim start
+    local.blast3 = spawn models/animate/fx_mortar_dirt.tik scale 1.2 origin (local.origin + ( -20 25 0 ))
+    local.blast3 anim start
+    local.smoke = spawn models/emitters/linger_smoke.tik origin local.origin
+    local.smoke anim start
+
+    earthquake .35 10 0 0
+    wait .35
+    earthquake 1 1 0 1
+    wait 3
+    local.blast1 remove
+    local.blast2 remove
+    local.blast3 remove
+    wait 12
+    local.smoke remove
+end

@@ -62,6 +62,12 @@ main:
 	level.radio_bomb_planted = 0
 
 	wait 30
+	// Tested after the wait: a failed Rush setup has cleared the flag by now.
+	if (level.rush_active == 1)
+	{
+		println "[radio_mod]: Rush mode, radio not deployed."
+		end
+	}
 	thread spawn_radio
 	thread radio_hud_loop
 end

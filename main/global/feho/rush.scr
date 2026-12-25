@@ -1,0 +1,458 @@
+/*
+Rush mode core: sector setup, win rules, announcements and shared HUD.
+The module contract is in docs/rush_mode.md.
+
+The map script sets level.rush_active before `level waittill prespawn` and execs
+this file instead of tickets.scr. This file always starts tickets.scr itself, so
+a failed setup falls back to a normal ticket round.
+*/
+
+main:
+    if (level.rush_initialized == 1)
+        end
+
+    level.rush_initialized = 1
+    level.rush_phase = "setup"
+    level.rush_attackers = "allies"
+    level.rush_defenders = "axis"
+    level.rush_sector = 1
+    level.rush_obj_count = 0
+    level.bombs_planted = 0
+
+    local.ready = waitthread load_preset
+    if (local.ready == 1)
+        local.ready = waitthread setup_sector
+    if (local.ready != 1)
+    {
+        waitthread abort_setup
+        exec global/feho/tickets.scr
+        end
+    }
+
+    level.tickets_infinite_team = level.rush_defenders
+    level.tickets_start_override = waitthread cvar_int "rush_tickets" 120
+
+    // Runs up to its first wait here, so the overrides below come after its defaults.
+    exec global/feho/tickets.scr
+
+    setcvar "g_gametypestring" "Rush"
+    level.rush_time_limit = 10 // minutes per sector
+    // The engine clock covers the whole round and must never fire first.
+    level.dmroundlimit = level.rush_time_limit * level.rush_sector_count + 5
+    waitthread override_roundlimit level.dmroundlimit
+
+    // With a planting team set, the engine itself holds its round clock while
+    // level.bombs_planted > 0.
+    level.planting_team = level.rush_attackers
+
+    while (level.tickets_start == NIL)
+        wait 0.25
+
+    waitthread global/feho/tickets.scr::update_clockside
+
+    level.rush_phase = "live"
+    println ("[rush] live sector=" + level.rush_sector + " tickets=" + level.tickets_start)
+
+    thread global/feho/rush_bots.scr::main
+    thread rush_monitor
+    thread hud_loop
+    thread global/feho/notify.scr::show ("RUSH: " + (waitthread team_label level.rush_attackers) + " must destroy the objectives of each sector") "info" 5.0
+end
+
+load_preset:
+    level.rush_def_count = 0
+    level.rush_sector_count = 1
+    local.preset = waitexec ("global/feho/rush_presets/" + (getcvar "mapname") + ".scr")
+    if (local.preset != 1 || level.rush_def_count < 1)
+    {
+        println ("[rush] no usable preset for " + (getcvar "mapname"))
+        end 0
+    }
+end 1
+
+// Objectives and spawn points of level.rush_sector.
+setup_sector:
+    level.rush_obj_count = 0
+    for (local.n = 1; local.n <= level.rush_def_count; local.n++)
+    {
+        if (level.rush_def[local.n]["sector"] != level.rush_sector)
+            continue
+
+        local.obj = waitthread global/feho/rush_objective.scr::spawn_objective local.n
+        if (local.obj == NIL || local.obj == NULL)
+        {
+            println ("[rush] objective " + local.n + " failed to spawn")
+            end 0
+        }
+
+        level.rush_obj_count++
+        level.rush_obj[level.rush_obj_count] = local.obj
+    }
+
+    if (level.rush_obj_count < 1)
+    {
+        println ("[rush] no objective defined for sector " + level.rush_sector)
+        end 0
+    }
+
+    if (level.rush_sector_hook != NIL)
+    {
+        local.hook = level.rush_sector_hook
+        waitthread local.hook level.rush_sector
+    }
+end 1
+
+// The attackers took the sector: reinforce them and open the next one after a
+// pause in which the defenders can fall back.
+advance_sector:
+    if (level.rush_phase != "live")
+        end
+    level.rush_phase = "transition"
+
+    local.bonus = waitthread cvar_int "rush_reinforce" 60
+    waitthread add_attacker_tickets local.bonus
+    println ("[rush] sector " + level.rush_sector + " taken, tickets=" + (waitthread attacker_tickets) + " t=" + level.time)
+
+    // Leave the destruction visible for a moment.
+    wait 3
+    level.rush_sector++
+    local.ready = waitthread setup_sector
+    if (local.ready != 1)
+    {
+        level.rush_phase = "live"
+        waitthread end_rush level.rush_attackers "objectives"
+        end
+    }
+
+    level.rush_hud_next_full = 0
+    level.rush_hud_text = NIL
+    local.name = level.rush_sector_name[level.rush_sector]
+    thread global/feho/notify.scr::show ("Sector taken! " + (waitthread team_label level.rush_defenders) + ", fall back: " + local.name) "warning" 5.0
+    waitthread draw_hud
+
+    wait 15
+    level.rush_round_start = level.time
+    level.rush_phase = "live"
+    println ("[rush] live sector=" + level.rush_sector + " tickets=" + (waitthread attacker_tickets) + " t=" + level.time)
+    thread global/feho/notify.scr::show ("Attack: " + local.name) "info" 4.0
+end
+
+add_attacker_tickets local.amount:
+    if (level.rush_attackers == "allies")
+    {
+        level.tickets_allies += local.amount
+        level.tickets_allies_respawn_stopped = 0
+        local.total = level.tickets_allies
+        local.side = "american"
+    }
+    else
+    {
+        level.tickets_axis += local.amount
+        level.tickets_axis_respawn_stopped = 0
+        local.total = level.tickets_axis
+        local.side = "german"
+    }
+    if (local.total > level.tickets_start)
+        level.tickets_start = local.total
+    waitexec global/feho/rush_respawn.scr local.side
+    waitthread global/feho/tickets.scr::update_all_ticket_huds
+end
+
+abort_setup:
+    println "[rush] setup failed, falling back to normal tickets"
+    level.rush_phase = "over"
+
+    for (local.i = 1; local.i <= level.rush_obj_count; local.i++)
+    {
+        local.obj = level.rush_obj[local.i]
+        if (local.obj == NIL || local.obj == NULL)
+            continue
+
+        if (local.obj.trigger != NIL && local.obj.trigger != NULL)
+            local.obj.trigger remove
+        local.obj remove
+    }
+
+    level.rush_obj_count = 0
+    level.rush_active = NIL
+    level.tickets_infinite_team = NIL
+    level.tickets_start_override = NIL
+end
+
+cvar_int local.name local.default:
+    local.raw = getcvar local.name
+    if (local.raw == NIL || local.raw == "")
+        end local.default
+
+    local.value = int(local.raw)
+    if (local.value < 1)
+        end local.default
+end local.value
+
+// The "roundlimit" cvar beats level.dmroundlimit in the engine and survives map
+// changes, so the configured value is parked in a cvar until it is restored.
+override_roundlimit local.minutes:
+    if ((getcvar "rush_saved_roundlimit") == "")
+        setcvar "rush_saved_roundlimit" ("" + int(getcvar "roundlimit"))
+    setcvar "roundlimit" ("" + local.minutes)
+end
+
+// Also called by DMprecache.scr on every map, for rounds cut short by a map change.
+restore_roundlimit:
+    local.saved = getcvar "rush_saved_roundlimit"
+    if (local.saved == NIL || local.saved == "")
+        end
+
+    setcvar "roundlimit" local.saved
+    setcvar "rush_saved_roundlimit" ""
+end
+
+// -------------------------------------------------------
+// Win rules
+// -------------------------------------------------------
+
+rush_monitor:
+    while (level.rush_phase != "over")
+    {
+        // The engine restarts its round clock when a team becomes empty.
+        if (level.roundstarted != 1)
+            level.rush_round_start = NIL
+        else if (level.rush_round_start == NIL)
+            level.rush_round_start = level.time
+
+        waitthread check_end
+        wait 0.25
+    }
+end
+
+// Single decision point for the end of a Rush round. tickets.scr defers to it.
+check_end:
+    if (level.rush_phase != "live" || level.tickets_round_over == 1)
+        end
+
+    local.exploded = 0
+    local.live = 0
+    for (local.i = 1; local.i <= level.rush_obj_count; local.i++)
+    {
+        local.obj = level.rush_obj[local.i]
+        if (local.obj == NIL || local.obj == NULL)
+            continue
+
+        if (local.obj.exploded == 1)
+            local.exploded++
+        else if (local.obj.live == 1)
+            local.live++
+    }
+
+    if (local.exploded >= level.rush_obj_count)
+    {
+        if (level.rush_sector < level.rush_sector_count)
+        {
+            thread advance_sector
+            end
+        }
+        waitthread end_rush level.rush_attackers "objectives"
+        end
+    }
+
+    if (local.live > 0)
+        end
+
+    local.tickets = waitthread attacker_tickets
+    if (local.tickets <= 0)
+    {
+        local.alive = waitthread global/feho/tickets.scr::count_alive_team level.rush_attackers
+        if (local.alive <= 0)
+        {
+            waitthread end_rush level.rush_defenders "tickets"
+            end
+        }
+    }
+
+    if (level.rush_round_start != NIL && level.time - level.rush_round_start >= level.rush_time_limit * 60)
+        waitthread end_rush level.rush_defenders "time"
+end
+
+attacker_tickets:
+    if (level.rush_attackers == "allies")
+        end level.tickets_allies
+end level.tickets_axis
+
+end_rush local.winner local.reason:
+    if (level.rush_phase == "over")
+        end
+
+    level.rush_phase = "over"
+    println ("[rush] over winner=" + local.winner + " reason=" + local.reason + " sector=" + level.rush_sector + " t=" + level.time)
+
+    waitthread hide_hud
+    waitthread restore_roundlimit
+
+    if (local.reason == "objectives")
+        local.text = "The last sector has fallen!"
+    else if (local.reason == "tickets")
+        local.text = "The attack has been repelled!"
+    else
+        local.text = "Time is up, the objectives held!"
+    thread global/feho/notify.scr::show local.text "success" 4.0
+
+    if (local.winner == level.rush_defenders && level.rush_defended_hook != NIL)
+    {
+        local.hook = level.rush_defended_hook
+        waitthread local.hook
+    }
+
+    waitthread global/feho/tickets.scr::finish_round local.winner
+end
+
+// -------------------------------------------------------
+// Objective callbacks (threaded by rush_objective.scr)
+// -------------------------------------------------------
+
+on_armed local.obj local.player:
+    if (level.rush_phase != "live" || local.obj == NIL || local.obj == NULL)
+        end
+
+    thread global/feho/notify.scr::show ("Bomb armed at " + local.obj.id + " - " + local.obj.label) "warning" 3.0
+    waitthread update_hud
+end
+
+on_defused local.obj local.player:
+    if (level.rush_phase != "live" || local.obj == NIL || local.obj == NULL)
+        end
+
+    thread global/feho/notify.scr::show ("Bomb defused at " + local.obj.id + " - " + local.obj.label) "success" 3.0
+    waitthread update_hud
+    waitthread check_end
+end
+
+on_exploded local.obj local.planter:
+    if (level.rush_phase != "live" || local.obj == NIL || local.obj == NULL)
+        end
+
+    thread global/feho/notify.scr::show ("Objective " + local.obj.id + " destroyed - " + local.obj.label) "warning" 3.0
+    waitthread update_hud
+    waitthread check_end
+end
+
+// -------------------------------------------------------
+// Shared HUD (indices 190-193, see docs/hud_indices.md)
+// -------------------------------------------------------
+
+hud_loop:
+    while (level.rush_phase != "over")
+    {
+        waitthread update_hud
+        wait 1
+    }
+end
+
+// Fixed attributes are only re-sent every few seconds, for clients that joined.
+update_hud:
+    // advance_sector draws once itself, when the new objectives are in place.
+    if (level.rush_phase != "live")
+        end
+    waitthread draw_hud
+end
+
+draw_hud:
+    local.full = 0
+    if (level.rush_hud_next_full == NIL || level.time >= level.rush_hud_next_full)
+    {
+        local.full = 1
+        level.rush_hud_next_full = level.time + 5
+        waitthread global/feho/hud_lib.scr::draw_rect_color_global 190 "center" "top" 0 68 370 20 ( 0.03 0.03 0.03 ) 0.6
+    }
+
+    local.text = ("SECTOR " + level.rush_sector + "/" + level.rush_sector_count)
+    if (local.full == 1)
+    {
+        huddraw_font 193 "courier-16"
+        huddraw_align 193 "center" "top"
+        huddraw_rect 193 -180 70 0 0
+        huddraw_color 193 0.95 0.85 0.45
+        huddraw_string 193 local.text
+        huddraw_alpha 193 1.0
+    }
+
+    // The panel has room for two objectives.
+    for (local.i = 1; local.i <= level.rush_obj_count && local.i <= 2; local.i++)
+        waitthread draw_objective local.i local.full
+end
+
+draw_objective local.i local.full:
+    local.obj = level.rush_obj[local.i]
+    if (local.obj == NIL || local.obj == NULL)
+        end
+
+    local.idx = 190 + local.i
+    local.rgb = ( 0.95 0.93 0.85 )
+    local.text = (local.obj.id + ": INTACT")
+
+    if (local.obj.exploded == 1)
+    {
+        local.rgb = ( 0.55 0.55 0.55 )
+        local.text = (local.obj.id + ": DESTROYED")
+    }
+    else if (local.obj.live == 1)
+    {
+        local.seconds = int(local.obj.explode_at - level.time + 0.99)
+        if (local.seconds < 0)
+            local.seconds = 0
+        local.rgb = ( 1.0 0.35 0.2 )
+        local.text = (local.obj.id + ": ARMED " + local.seconds + "s")
+    }
+
+    if (local.full != 1 && level.rush_hud_text[local.i] == local.text)
+        end
+    level.rush_hud_text[local.i] = local.text
+
+    // courier-16 has a fixed eight-unit advance, so half the width is 4 per character.
+    local.x = -20 + ((local.i - 1) * 134) - (local.text.size * 4)
+    if (local.full == 1)
+    {
+        huddraw_font local.idx "courier-16"
+        huddraw_align local.idx "center" "top"
+        huddraw_alpha local.idx 1.0
+    }
+    huddraw_rect local.idx local.x 70 0 0
+    huddraw_color local.idx local.rgb[0] local.rgb[1] local.rgb[2]
+    huddraw_string local.idx local.text
+end
+
+hide_hud:
+    for (local.idx = 190; local.idx <= 193; local.idx++)
+        huddraw_alpha local.idx 0.0
+end
+
+// -------------------------------------------------------
+// Texts
+// -------------------------------------------------------
+
+team_label local.team:
+    if (local.team == "allies")
+        end "Allies"
+end "Axis"
+
+show_help local.player:
+    wait 10
+    if (!local.player || level.rush_phase != "live")
+        end
+
+    if (local.player.dmteam == level.rush_attackers)
+    {
+        local.player iprint "RUSH: Hold USE at objective A or B to arm a bomb. Destroy both to take the sector."
+        wait 4
+        if (!local.player)
+            end
+        local.player iprint "Your team has limited tickets. Each sector taken brings reinforcements."
+    }
+    else
+    {
+        local.player iprint "RUSH: Defend objectives A and B. Your team respawns without limit."
+        wait 4
+        if (!local.player)
+            end
+        local.player iprint "Hold USE on an armed objective to defuse the bomb."
+    }
+end

@@ -125,6 +125,12 @@ journal:
 test-server:
     ./omohaaded +set com_target_game 0 +set dedicated 2 +set sv_maxclients 16 +set net_port 12205 +exec server.cfg +set thereisnomonkey 1 +set cheats 1 +set developer 1 +set fs_homedatapath /home/feho/.openmohaa2
 
+# local Rush test server on m5l3 (port 12205). The stock paks are in /home/feho/dev/main. Its own cfg copy keeps it off GameSpy: "+set" loses to server.cfg.
+test-rush:
+    @mkdir -p /home/feho/.openmohaa2/main
+    @sed -e 's/^seta sv_gamespy .*/seta sv_gamespy "0"/' -e '/^map /d' main/server.cfg > /home/feho/.openmohaa2/main/test_rush.cfg
+    ./omohaaded +set com_target_game 0 +set dedicated 2 +set sv_maxclients 16 +set net_port 12205 +set sv_gamespy 0 +exec test_rush.cfg +set thereisnomonkey 1 +set cheats 1 +set developer 1 +set g_rush 1 +set fs_basepath /home/feho/dev +set fs_homepath {{justfile_directory()}} +set fs_homedatapath /home/feho/.openmohaa2 +map m5l3
+
 # start server #2 with custom maps
 start-server2:
     ./omohaaded +set com_target_game 0 +set dedicated 2 +set net_port 12204 +set net_gamespy_port 12301 +exec server2.cfg +set fs_homedatapath /home/feho/.openmohaa2 +set logfile 2

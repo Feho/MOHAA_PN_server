@@ -1,0 +1,5 @@
+// startteamrespawn only exists in our OpenMoHAA build. It has its own file so that
+// an older game.so breaks Rush reinforcements alone, not tickets.scr on every map.
+main local.side:
+    startteamrespawn local.side
+end
