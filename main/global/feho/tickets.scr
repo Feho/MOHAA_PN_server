@@ -10,7 +10,7 @@ main:
         end
 
 	setcvar "g_gametype" "4"
-	setcvar "g_gametypestring" "Ticket-Match"
+	setcvar "g_gametypestring" "Team-Match"
 	setcvar "fraglimit" "0"
 	setcvar "timelimit" "1" // prevents round restart that can crash players
     level.dmroundlimit = 15
