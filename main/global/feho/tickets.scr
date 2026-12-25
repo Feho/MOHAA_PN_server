@@ -527,6 +527,9 @@ draw_ticket_fill local.idx local.team local.tickets local.is_critical:
     // yields a smooth 0..200 fill — same pattern build_bar used to avoid this.
     if (level.tickets_start <= 0)
         end
+    // tickets_start grows with Rush reinforcements: an unlimited team stays full.
+    if (waitthread has_infinite_tickets local.team)
+        local.tickets = level.tickets_start
     local.fill_w = (local.tickets * local.track_w) / level.tickets_start
     if (local.fill_w < 0)
         local.fill_w = 0
