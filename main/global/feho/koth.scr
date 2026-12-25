@@ -33,6 +33,7 @@ main:
     level.koth_draw_threshold = 5      // |progress| below this at end = draw, no swing
     level.koth_swing_pct      = 15     // loser loses this % of starting tickets (auto-scales)
     level.koth_bot_order_interval = 3  // seconds between retries for bots outside the hill
+    level.koth_bot_pct        = 50     // max % of each team's bots sent to the hill (rounded down)
 
     level.koth_xp_generation = 0
 
@@ -217,8 +218,9 @@ award_koth_participation local.generation:
 end
 
 /*
-koth_bot_loop <generation> — periodically direct live team bots into the inner
-half of the hill. Bots already inside the capture radius keep their normal AI.
+koth_bot_loop <generation> — periodically direct the participating bots (see
+koth_assign_bots) into the inner half of the hill. Bots already inside the
+capture radius keep their normal AI.
 The retry handles respawns, failed paths, and bots that later leave the zone.
 */
 koth_bot_loop local.generation:
@@ -226,11 +228,14 @@ koth_bot_loop local.generation:
 
     while (level.koth_active == 1 && level.koth_active_bot_generation == local.generation)
     {
+        waitthread koth_assign_bots "allies" local.generation
+        waitthread koth_assign_bots "axis" local.generation
+
         for (local.i = 1; local.i <= $player.size; local.i++)
         {
             local.bot = $player[local.i]
             if (!local.bot) continue
-            if (!isBot local.bot) continue
+            if (local.bot.koth_participant != local.generation) continue   // only ever set on bots
             if (!isalive local.bot || local.bot.isSpectator) continue
             if (local.bot.dmteam != "allies" && local.bot.dmteam != "axis") continue
             if (vector_within level.koth_origin local.bot.origin level.koth_radius) continue
@@ -241,6 +246,61 @@ koth_bot_loop local.generation:
 
         wait level.koth_bot_order_interval
     }
+end
+
+/*
+koth_assign_bots <team> <generation> — flag at most koth_bot_pct of the team's
+bots (dead ones included) as participants. Flags are sticky, so the same bots
+keep going back to the hill; only the difference changes when bots join, leave
+or switch team.
+*/
+koth_assign_bots local.team local.generation:
+    local.all = waitthread global/feho/utils.scr::get_bots
+    if (local.all == NIL) end
+
+    local.total = 0
+    local.assigned = 0
+    for (local.i = 1; local.i <= local.all.size; local.i++)
+    {
+        local.bot = local.all[local.i]
+        if (local.bot.dmteam != local.team) continue
+
+        local.total++
+        local.bots[local.total] = local.bot
+        if (local.bot.koth_participant == local.generation)
+            local.assigned++
+    }
+    local.quota = int(local.total * level.koth_bot_pct / 100)
+
+    for (local.i = 1; local.i <= local.total && local.assigned != local.quota; local.i++)
+    {
+        local.bot = local.bots[local.i]
+        if (local.bot.koth_participant == local.generation)
+        {
+            if (local.assigned < local.quota) continue
+            local.bot.koth_participant = NIL
+            waitthread koth_release_bot local.bot local.generation
+            local.assigned--
+        }
+        else
+        {
+            if (local.assigned > local.quota) continue
+            local.bot.koth_participant = local.generation
+            local.assigned++
+        }
+    }
+end
+
+/*
+koth_release_bot <bot> <generation> — hand the bot back to its normal AI, but
+only if this activation ordered it. Bots that were never sent toward the hill
+may still be controlled by map-specific scripts.
+*/
+koth_release_bot local.bot local.generation:
+    if (local.bot.koth_bot_generation != local.generation) end
+
+    local.bot bot_releasecontrol
+    local.bot.koth_bot_generation = NIL
 end
 
 /*
@@ -519,8 +579,7 @@ koth_cleanup:
     level.koth_active = 0
     local.bot_generation = level.koth_active_bot_generation
 
-    // Cancel only orders issued by this activation. Bots that were never sent
-    // toward the hill may still be controlled by map-specific scripts.
+    // Cancel only orders issued by this activation.
     if (local.bot_generation != NIL)
     {
         for (local.i = 1; local.i <= $player.size; local.i++)
@@ -528,10 +587,7 @@ koth_cleanup:
             local.bot = $player[local.i]
             if (!local.bot) continue
             if (!isBot local.bot) continue
-            if (local.bot.koth_bot_generation != local.bot_generation) continue
-
-            local.bot bot_releasecontrol
-            local.bot.koth_bot_generation = NIL
+            waitthread koth_release_bot local.bot local.bot_generation
         }
     }
     level.koth_active_bot_generation = NIL
