@@ -40,7 +40,7 @@ level.rush_def[2]["cover2"] = ( -274 4060 376 )
 level.rush_def[2]["radius"] = 500
 level.rush_def[2]["damage"] = 200
 
-// North wall of the tower, which collapses (exploder set 103). The west wall is in
+// North wall of the tower, which collapses (exploder sets 103 and 104). The west wall is in
 // full view of the bridge.
 level.rush_def[3]["sector"] = 2
 level.rush_def[3]["id"] = "A"
@@ -55,6 +55,8 @@ level.rush_def[3]["cover2"] = ( 380 1990 400 )
 level.rush_def[3]["radius"] = 500
 level.rush_def[3]["damage"] = 200
 level.rush_def[3]["exploder"] = 103
+// Its roof is a set of its own, and would stay in the air.
+level.rush_def[3]["exploder2"] = 104
 
 // Inside the house west of the bridge.
 level.rush_def[4]["sector"] = 2
@@ -111,12 +113,7 @@ start_sector local.sector:
         // X9-X15 are on the north bank, much closer to the objectives than the
         // attackers' spawns.
         waitthread toggle "X" 9 15 0
-        // Static copy: the usable gun is removed by the map script.
-        spawn script_model model "models/statweapons/flak88base.tik" origin ( -292 -156 392 ) targetname "rush_flak"
-        spawn script_model model "models/statweapons/flak88turret.tik" origin ( -292 -156 448 ) targetname "rush_flak"
-        // Solid, it would block the way off the bridge for bots.
-        for (local.i = 1; local.i <= $rush_flak.size; local.i++)
-            $rush_flak[local.i] notsolid
+        waitthread spawn_flak
     }
     else if (local.sector == 2)
     {
@@ -135,6 +132,29 @@ start_sector local.sector:
         waitthread toggle "Y" 1 10 0
         waitthread toggle "XX" 1 15 1
     }
+end
+
+// Static copy of the gun: the usable one is removed by the map script.
+// A model collides as one box around all of it. With the legs and the barrel, that box
+// would close the way off the bridge, so two smaller ones follow the parts one can hide
+// behind. Both stop players, bullets and the sight of bots.
+spawn_flak:
+    local.turret = spawn script_model model "models/statweapons/flak88turret.tik" origin ( -292 -156 448 ) targetname "rush_flak"
+    // Aimed at the bridge.
+    local.turret.angles = ( 0 90 0 )
+    local.turret notsolid
+
+    // mount and breech
+    local.base = spawn script_model model "models/statweapons/flak88base.tik" origin ( -292 -156 392 ) targetname "rush_flak"
+    local.base solid
+    local.base setsize ( -26 -36 -14 ) ( 26 36 134 )
+
+    // Shield, off the centre of the gun. Hidden and not model-less: clients must know
+    // the box, or their players would jitter against it.
+    local.shield = spawn script_model model "models/static/exp_crate1.tik" origin ( -290 -109 415 ) targetname "rush_flak"
+    local.shield solid
+    local.shield setsize ( -66 -17 0 ) ( 66 17 107 )
+    local.shield hide
 end
 
 toggle local.prefix local.first local.last local.on:

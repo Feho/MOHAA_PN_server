@@ -64,7 +64,7 @@ Every reader must supply the default when the cvar is empty. They stay commented
 `label` (English, shown to players), `origin` (floor point), `angles` (yaw), `model`,
 `stand` (floor point where a player arms or defuses), `look` (point to aim at),
 `cover1`, `cover2` (floor points near the objective for guards and escorts), `radius`, `damage`,
-and optionally `exploder` (map `#set` to blow up) and `wreck` (targetname to remove).
+and optionally `exploder` and `exploder2` (map `#set`s to blow up) and `wreck` (targetname to remove).
 
 `look` must stay clear of the prop: if the prop hides it from `stand`, nobody can arm it.
 

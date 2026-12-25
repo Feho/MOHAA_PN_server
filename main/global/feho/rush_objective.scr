@@ -47,6 +47,7 @@ spawn_objective local.n:
     local.obj.rush_radius = local.def["radius"]
     local.obj.rush_damage = local.def["damage"]
     local.obj.rush_exploder = local.def["exploder"]
+    local.obj.rush_exploder2 = local.def["exploder2"]
     local.obj.rush_wreck = local.def["wreck"]
     local.obj.rush_arm_time = waitthread read_time "rush_arm_time" 5.0
     local.obj.rush_defuse_time = waitthread read_time "rush_defuse_time" 6.0
@@ -282,6 +283,8 @@ explode:
     // Scripted destruction of the map, and scenery that goes with the objective.
     if (self.rush_exploder != NIL)
         exec global/exploder.scr::explode self.rush_exploder
+    if (self.rush_exploder2 != NIL)
+        exec global/exploder.scr::explode self.rush_exploder2
     if (self.rush_wreck != NIL && $(self.rush_wreck))
         $(self.rush_wreck) remove
 
