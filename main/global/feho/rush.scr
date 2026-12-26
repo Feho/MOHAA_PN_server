@@ -37,7 +37,6 @@ main:
     exec global/feho/tickets.scr
 
     setcvar "g_gametypestring" "Rush"
-    level.rush_time_limit = 10 // minutes per sector
     // For the whole round. Reading level.dmroundlimit back would give the "roundlimit" cvar.
     level.rush_round_limit = waitthread cvar_int "rush_round_limit" 15
     level.dmroundlimit = level.rush_round_limit
@@ -140,7 +139,6 @@ advance_sector:
     wait 15
     if (level.rush_phase == "over")
         end
-    level.rush_sector_start = level.time
     level.rush_phase = "live"
     println ("[rush] live sector=" + level.rush_sector + " tickets=" + (waitthread attacker_tickets) + " t=" + level.time)
     thread global/feho/notify.scr::show ("Attack: " + local.name) "info" 4.0
@@ -225,15 +223,9 @@ rush_monitor:
     {
         // The engine restarts its round clock when a team becomes empty.
         if (level.roundstarted != 1)
-        {
-            level.rush_sector_start = NIL
             level.rush_round_start = NIL
-        }
         else if (level.rush_round_start == NIL)
-        {
-            level.rush_sector_start = level.time
             level.rush_round_start = level.time
-        }
 
         waitthread check_end
         wait 0.25
@@ -294,7 +286,7 @@ check_end:
         }
     }
 
-    if (local.time_up || (level.rush_sector_start != NIL && level.time - level.rush_sector_start >= level.rush_time_limit * 60))
+    if (local.time_up)
         waitthread end_rush level.rush_defenders "time"
 end
 

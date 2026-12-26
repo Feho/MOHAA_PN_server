@@ -52,8 +52,7 @@ defenders would otherwise keep coming back there. Living players are never moved
 - Both objectives may be armed at the same time.
 - When both have exploded, the next sector opens after 18 s. Attackers win after the last one.
 - Defenders win when attackers have 0 tickets, none alive, and no bomb is live; or after
-  10 minutes in one sector, or 15 minutes for the whole round (`rush_round_limit`), with no bomb
-  live. On m5l3 the Germans then blow the bridge.
+  15 minutes for the whole round (`rush_round_limit`) with no bomb live. On m5l3 the Germans then blow the bridge.
 
 ## Cvars
 
