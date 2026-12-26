@@ -71,7 +71,7 @@ Every reader must supply the default when the cvar is empty. They stay commented
 ## Preset format
 
 `level.rush_def_count` and `level.rush_def[n][key]`, keys: `sector`, `id` ("A"/"B"),
-`label` (English, shown to players), `angles` (yaw),
+`label` (English, shown to players, 15 characters at most to fit the TAB scoreboard), `angles` (yaw),
 `stand` (floor point where a player arms or defuses), `look` (point to aim at),
 `cover1`, `cover2` (floor points near the objective for guards and escorts), `radius`, `damage`,
 and optionally `model` and `origin` (prop to spawn, on the floor; without them the scenery of the
@@ -79,6 +79,11 @@ map is the objective), `exploder` and `exploder2` (map `#set`s to blow up), `wre
 remove) and `destroyed_hook` (unquoted script label, threaded when the objective explodes).
 
 `look` must stay clear of the prop: if the prop hides it from `stand`, nobody can arm it.
+
+## Scoreboard
+
+`update_scoreboard` in `rush.scr` writes the current sector and its objectives into the
+`g_obj_alliedtext1-3` / `g_obj_axistext1-3` cvars, over the texts of the map script.
 
 ## Objective entity fields (written only by rush_objective.scr)
 

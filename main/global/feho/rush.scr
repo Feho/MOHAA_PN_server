@@ -28,6 +28,7 @@ main:
         exec global/feho/tickets.scr
         end
     }
+    waitthread update_scoreboard
 
     level.tickets_infinite_team = level.rush_defenders
     level.tickets_start_override = waitthread cvar_int "rush_tickets" 120
@@ -124,6 +125,7 @@ advance_sector:
         end
     }
 
+    waitthread update_scoreboard
     level.rush_hud_next_full = 0
     level.rush_hud_text = NIL
     local.name = level.rush_sector_name[level.rush_sector]
@@ -331,6 +333,7 @@ on_exploded local.obj local.planter:
         end
 
     thread global/feho/notify.scr::show ("Objective " + local.obj.id + " destroyed - " + local.obj.label) "warning" 3.0
+    waitthread update_scoreboard
     waitthread update_hud
     waitthread check_end
 end
@@ -428,6 +431,33 @@ end
 // -------------------------------------------------------
 // Texts
 // -------------------------------------------------------
+
+// Objectives on the scoreboard (TAB). It has three lines per team, of about 25 characters.
+update_scoreboard:
+    local.title = "Sector " + level.rush_sector + "/" + level.rush_sector_count
+    waitthread scoreboard_team level.rush_attackers (local.title + " - destroy:") " (done)"
+    waitthread scoreboard_team level.rush_defenders (local.title + " - defend:") " (lost)"
+end
+
+scoreboard_team local.team local.title local.suffix:
+    local.cvar = "g_obj_axistext"
+    if (local.team == "allies")
+        local.cvar = "g_obj_alliedtext"
+
+    setcvar (local.cvar + 1) local.title
+    for (local.i = 1; local.i <= 2; local.i++)
+    {
+        local.text = ""
+        if (local.i <= level.rush_obj_count)
+        {
+            local.obj = level.rush_obj[local.i]
+            local.text = local.obj.id + ": " + local.obj.label
+            if (local.obj.exploded == 1)
+                local.text = local.text + local.suffix
+        }
+        setcvar (local.cvar + (local.i + 1)) local.text
+    }
+end
 
 team_label local.team:
     if (local.team == "allies")
