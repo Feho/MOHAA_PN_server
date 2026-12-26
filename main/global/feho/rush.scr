@@ -128,6 +128,8 @@ advance_sector:
         end
     }
 
+    thread global/feho/rush_bots.scr::move_to_sector
+
     waitthread update_scoreboard
     level.rush_hud_next_full = 0
     level.rush_hud_text = NIL

@@ -91,7 +91,7 @@ collect:
         {
             if (level.rushbot_debug == 1 && local.t == 0)
                 println "[rush_bots] died bot=" local.p.entnum " side=" local.p.rushbot_side " kind=" local.p.rushbot_kind " dist=" (int(vector_length(local.p.origin - local.p.rushbot_pos))) " t=" level.time
-            if (local.t == 0 || local.p.rushbot_side != local.t || local.p.isHoldingPosition == 1)
+            if (local.t == 0 || local.p.rushbot_side != local.t || local.p.isHoldingPosition == 1 || local.p.rushbot_moving == 1)
                 waitthread release local.p
             else
                 level.rushbot_holder[local.p.rushbot_slot] = local.p
@@ -275,7 +275,7 @@ choose local.t local.pos local.slot local.kind local.user:
     for (local.i = 1; local.i <= level.rushbot_count[local.t]; local.i++)
     {
         local.b = level.rushbot_bot[local.t][local.i]
-        if (!local.b || local.b.rushbot_given == level.rushbot_tick || local.b.isHoldingPosition == 1)
+        if (!local.b || local.b.rushbot_given == level.rushbot_tick || local.b.isHoldingPosition == 1 || local.b.rushbot_moving == 1)
             continue
         if (local.b.rushbot_banned_until != NIL && level.time < local.b.rushbot_banned_until)
             continue
@@ -341,6 +341,55 @@ in_trap local.pos:
             end 1
     }
 end 0
+
+// Called by rush.scr when a new sector is set up. Without this, the bots still alive go on
+// fighting in the old one. A scripted move beats the combat AI: they shoot, but keep running.
+move_to_sector:
+    if (level.rush_obj_count < 1) end
+    for (local.i = 1; local.i <= $player.size; local.i++)
+    {
+        local.p = $player[local.i]
+        if (!local.p || !isBot local.p || !isalive local.p || local.p.isSpectator || local.p.is_honeypot == 1) continue
+        if (local.p.isHoldingPosition == 1 || local.p.rushbot_moving == 1) continue
+        local.obj = level.rush_obj[(1 + local.i % level.rush_obj_count)]
+        if (!local.obj) continue
+        if (local.p.dmteam == level.rush_attackers)
+            thread move_bot local.p local.obj.cover1
+        else if (local.p.dmteam == level.rush_defenders)
+            thread move_bot local.p local.obj.cover2
+    }
+end
+
+// Hands the bot back to the normal orders when it gets close, dies or takes too long.
+move_bot local.bot local.pos:
+    if (vector_within local.bot.origin local.pos 1000) end
+
+    local.bot.rushbot_moving = 1
+    local.sector = level.rush_sector
+    local.until = level.time + 60
+    for (local.try = 1; local.try <= 3; local.try++)
+    {
+        local.id = local.bot bot_movenear local.pos 128
+        local.status = "running"
+        while (local.status == "running")
+        {
+            wait 0.5
+            if (!local.bot) end
+            local.status = local.bot bot_commandstatus local.id
+            if (local.status != "running") break
+            if (level.time >= local.until || level.rush_phase == "over" || level.rush_sector != local.sector || vector_within local.bot.origin local.pos 1000)
+            {
+                local.bot bot_stop
+                local.status = "done"
+            }
+        }
+        // A lost path is worth another try. Anything else is final, death included.
+        if (local.status != "failed") break
+    }
+    local.bot.rushbot_moving = NIL
+    if (level.rushbot_debug == 1)
+        println "[rush_bots] moved bot=" local.bot.entnum " " local.status " dist=" (int(vector_length(local.bot.origin - local.pos))) " t=" level.time
+end
 
 release_unassigned:
     for (local.i = 1; local.i <= $player.size; local.i++)

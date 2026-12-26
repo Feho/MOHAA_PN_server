@@ -103,6 +103,9 @@ remove) and `destroyed_hook` (unquoted script label, threaded when the objective
 The navigation mesh ignores vehicles: put `stand` where bots arrive in a straight line without
 crossing the hull, and on the side that hides the planter from the defenders.
 
+When a sector opens, `rush_bots.scr::move_to_sector` sends the bots still alive to it with
+`bot_movenear`. That order beats their combat AI until they are within 1000 units of the objective.
+
 `rush_bots.scr` gives each job to the nearest bot in a straight line. Next to an outer wall, that
 is often a bot on the wrong side of it: keep `stand` away from such walls.
 
