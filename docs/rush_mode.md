@@ -52,11 +52,13 @@ defenders would otherwise keep coming back there. Living players are never moved
 - Both objectives may be armed at the same time.
 - When both have exploded, the next sector opens after 18 s. Attackers win after the last one.
 - Defenders win when attackers have 0 tickets, none alive, and no bomb is live; or after
-  10 minutes in one sector with no bomb live. On m5l3 the Germans then blow the bridge.
+  10 minutes in one sector, or 15 minutes for the whole round (`rush_round_limit`), with no bomb
+  live. On m5l3 the Germans then blow the bridge.
 
 ## Cvars
 
-`g_rush` (0), `rush_tickets` (120), `rush_reinforce` (60), `rush_arm_time` (5), `rush_defuse_time` (6),
+`g_rush` (0), `rush_tickets` (120), `rush_reinforce` (60), `rush_round_limit` (15, minutes),
+`rush_arm_time` (5), `rush_defuse_time` (6),
 `rush_fuse_time` (45), `xp_rush_arm` (100), `xp_rush_defuse` (150), `xp_rush_destroy` (200).
 Every reader must supply the default when the cvar is empty. They stay commented out in
 `server.cfg`: a value there would override `+set` on the command line.
