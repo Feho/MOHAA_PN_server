@@ -39,8 +39,10 @@ main:
     setcvar "g_gametypestring" "Rush"
     level.rush_time_limit = 10 // minutes per sector
     // The engine clock covers the whole round and must never fire first.
-    level.dmroundlimit = level.rush_time_limit * level.rush_sector_count + 5
-    waitthread override_roundlimit level.dmroundlimit
+    // Reading level.dmroundlimit back would give the "roundlimit" cvar, not this value.
+    local.limit = level.rush_time_limit * level.rush_sector_count + 5
+    level.dmroundlimit = local.limit
+    waitthread override_roundlimit local.limit
 
     // With a planting team set, the engine itself holds its round clock while
     // level.bombs_planted > 0.
