@@ -25,6 +25,10 @@ end
 
 tdmtype:
 
+	// Must be set before prespawn: the DMprecache modules test it.
+	if (int(getcvar "g_rush") == 1)
+		level.rush_active = 1
+
 	setcvar "g_obj_alliedtext1"   "Map Name: M3L3"
 	setcvar "g_obj_alliedtext2"    ""
 	setcvar "g_obj_alliedtext3" "The Nebelwerfer Hunt"
@@ -41,6 +45,8 @@ tdmtype:
 	thread global/bomber.scr::main
 
 	waitthread tdm_spawns
+	if (level.rush_active == 1)
+		waitthread global/feho/rush_presets/m3l3.scr::add_spawns
 	waitthread Initiate_whats_needed
 
 	// load support gun sounds
@@ -62,9 +68,20 @@ tdmtype:
 	// start squadmaker
 	exec global/squadmaker/squadmaker.scr
 
+	thread eventeams
+
+	// Rush has its own spawn points and front line, and starts tickets.scr itself.
+	// The air raid is left out too: its target is an objective.
+	if (level.rush_active == 1)
+	{
+		thread Map_Guard
+		exec global/feho/rush.scr
+		level.clockside = kills
+		end
+	}
+
 	thread setup
 	thread timer
-	thread eventeams
 	thread spawnswitch
 
 	// start tickets mode
@@ -194,8 +211,14 @@ Initiate_whats_needed:
 	$t568.origin = ( 668 -748 1203 )
 	$t569.origin = ( 1087 -222 1093 )
 
-	$exploder remove
-	$exploderchunk remove
+	// Rush blows up the farmhouse with the chunks.
+	if (level.rush_active == 1)
+		waitthread global/feho/rush_presets/m3l3.scr::prepare_map
+	else
+	{
+		$exploder remove
+		$exploderchunk remove
+	}
 
 	// Use this as Battlefield junk for Stage 2
 	$scene1_dead_panzer.origin = ( -4470.12 -3081.72 -175.88 )
@@ -223,12 +246,18 @@ Initiate_whats_needed:
 
 	// Relocate the Halftrack to the street
 	$halftrack.origin = ( 4568 3412 -259 )
+	// Closer to the village centre: the other end is where the Rush defenders come in.
+	if (level.rush_active == 1)
+		$halftrack.origin = ( 4050 3700 -231 )
 	$halftrack.angles = ( 0 150 0 )
 	$halftrack setcollisionentity $halftrack_mask
 
 	// Set Halftrack up with health bit
-	$halftrack thread global/vehicles_thinkers.scr::enemy_half-trak_think
-	$halftrack.health = 300
+	if (level.rush_active != 1)
+	{
+		$halftrack thread global/vehicles_thinkers.scr::enemy_half-trak_think
+		$halftrack.health = 300
+	}
 	$halftrack attachmodel "vehicles/sdkfz_shield.tik" "shield" 1.5 "halftrack_gunnershield"
 	$halftrack_gunnershield.angles = (0 270 0)
 
@@ -270,13 +299,16 @@ Initiate_whats_needed:
 	$scene7_nebelwerfer4 nodamage
 
 	$scene7_solid_bombpoint1 show
-	$scene7_nebelwerfer1_destroyed remove
 	$scene7_solid_bombpoint2 show
-	$scene7_nebelwerfer2_destroyed remove
 	$scene7_solid_bombpoint3 show
-	$scene7_nebelwerfer3_destroyed remove
 	$scene7_solid_bombpoint4 show
-	$scene7_nebelwerfer4_destroyed remove
+	if (level.rush_active != 1)
+	{
+		$scene7_nebelwerfer1_destroyed remove
+		$scene7_nebelwerfer2_destroyed remove
+		$scene7_nebelwerfer3_destroyed remove
+		$scene7_nebelwerfer4_destroyed remove
+	}
 
 	thread global/bomber.scr::main
 
@@ -287,6 +319,12 @@ Initiate_whats_needed:
 	local.master aliascache drop_bomb6 sound/weapons/explo/Exp_LeadIn_11.wav soundparms 0.9 0.2 0.7 0.5 160 9000 auto loaded maps "m dm moh obj train"
 	local.master aliascache drop_bomb7 sound/weapons/explo/Exp_LeadIn_12.wav soundparms 0.9 0.2 0.7 0.5 160 9000 auto loaded maps "m dm moh obj train"
 	local.master aliascache drop_bomb8 sound/weapons/explo/Exp_LeadIn_13.wav soundparms 0.9 0.2 0.7 0.5 160 9000 auto loaded maps "m dm moh obj train"
+
+	if (level.rush_active == 1)
+	{
+		waitthread global/feho/rush_presets/m3l3.scr::protect_objectives
+		end
+	}
 
 	// Uncomment if you want the Halftrack to fire at preset targets  ;)
 	$halftrack.mg42 thread halftrack_mg_targeting

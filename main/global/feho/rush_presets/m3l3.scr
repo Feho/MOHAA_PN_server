@@ -1,0 +1,359 @@
+// Rush preset for m3l3 (The Nebelwerfer Hunt): village, farm, church.
+// The objectives are the vehicles and a rocket launcher of the map, plus three crates.
+
+main:
+
+level.rush_sector_count = 3
+level.rush_sector_name[1] = "the village"
+level.rush_sector_name[2] = "the farm"
+level.rush_sector_name[3] = "the church"
+level.rush_sector_hook = global/feho/rush_presets/m3l3.scr::start_sector
+
+level.rush_def_count = 6
+
+// North flank of $halftrack: the hull covers the planter from the south-east corner of the
+// street, where the defenders arrive. Near the front end, because the navmesh ignores the
+// vehicle: bots must get there from the west in a straight line.
+level.rush_def[1]["sector"] = 1
+level.rush_def[1]["id"] = "A"
+level.rush_def[1]["label"] = "Half-track"
+level.rush_def[1]["angles"] = 0
+level.rush_def[1]["look"] = ( 3970 3822 -216 )
+level.rush_def[1]["stand"] = ( 3994 3864 -256 )
+level.rush_def[1]["cover1"] = ( 4015 3940 -253 )
+level.rush_def[1]["cover2"] = ( 4269 3839 -267 )
+level.rush_def[1]["radius"] = 500
+level.rush_def[1]["damage"] = 200
+level.rush_def[1]["destroyed_hook"] = global/feho/rush_presets/m3l3.scr::halftrack_destroyed
+
+// Crate against the east wall of the big house, open to the north and to the south.
+// The houses themselves have a single door.
+level.rush_def[2]["sector"] = 1
+level.rush_def[2]["id"] = "B"
+level.rush_def[2]["label"] = "Munitions Cache"
+level.rush_def[2]["origin"] = ( 3450 4180 -246 )
+level.rush_def[2]["model"] = "models/static/indycrate.tik"
+level.rush_def[2]["angles"] = 0
+level.rush_def[2]["look"] = ( 3482.5 4180 -222 )
+level.rush_def[2]["stand"] = ( 3540 4180 -245 )
+level.rush_def[2]["cover1"] = ( 3530 4020 -247 )
+level.rush_def[2]["cover2"] = ( 3500 4380 -222 )
+level.rush_def[2]["radius"] = 500
+level.rush_def[2]["damage"] = 200
+level.rush_def[2]["destroyed_hook"] = global/feho/rush_presets/m3l3.scr::cache_destroyed
+
+// South-east flank of $scene4_tank. An invisible player clip surrounds the hull.
+level.rush_def[3]["sector"] = 2
+level.rush_def[3]["id"] = "A"
+level.rush_def[3]["label"] = "Tiger"
+level.rush_def[3]["angles"] = 0
+level.rush_def[3]["look"] = ( 2987 1446 -270 )
+level.rush_def[3]["stand"] = ( 3023 1413 -320 )
+level.rush_def[3]["cover1"] = ( 3170 1720 -273 )
+level.rush_def[3]["cover2"] = ( 2960 1240 -319 )
+level.rush_def[3]["radius"] = 500
+level.rush_def[3]["damage"] = 200
+level.rush_def[3]["destroyed_hook"] = global/feho/rush_presets/m3l3.scr::tiger_destroyed
+
+// Crate at the north end of the room where the single-player shells lie.
+level.rush_def[4]["sector"] = 2
+level.rush_def[4]["id"] = "B"
+level.rush_def[4]["label"] = "Shell Stockpile"
+level.rush_def[4]["origin"] = ( 4120 2192 -271 )
+level.rush_def[4]["model"] = "models/static/indycrate.tik"
+level.rush_def[4]["angles"] = 0
+level.rush_def[4]["look"] = ( 4120 2149 -247 )
+level.rush_def[4]["stand"] = ( 4120 2100 -270 )
+level.rush_def[4]["cover1"] = ( 4170 1900 -270 )
+level.rush_def[4]["cover2"] = ( 4060 1900 -263 )
+level.rush_def[4]["radius"] = 500
+level.rush_def[4]["damage"] = 200
+level.rush_def[4]["destroyed_hook"] = global/feho/rush_presets/m3l3.scr::stockpile_destroyed
+
+// Crate at the crossing, against the north-east pillar. Not in the transepts: rush_bots.scr
+// picks the nearest bot in a straight line, and would send those who stand outside, behind the
+// wall. Rubble also stops the bots at the door of the south one.
+level.rush_def[5]["sector"] = 3
+level.rush_def[5]["id"] = "A"
+level.rush_def[5]["label"] = "Church Munitions"
+level.rush_def[5]["origin"] = ( 1590 -2370 -279 )
+level.rush_def[5]["model"] = "models/static/indycrate.tik"
+level.rush_def[5]["angles"] = 0
+level.rush_def[5]["look"] = ( 1590 -2413 -255 )
+level.rush_def[5]["stand"] = ( 1590 -2462 -279 )
+level.rush_def[5]["cover1"] = ( 1455 -2300 -279 )
+level.rush_def[5]["cover2"] = ( 1720 -2400 -279 )
+level.rush_def[5]["radius"] = 500
+level.rush_def[5]["damage"] = 200
+level.rush_def[5]["destroyed_hook"] = global/feho/rush_presets/m3l3.scr::cache_destroyed
+
+// North side of $scene7_nebelwerfer2, which prepare_map moves behind the church: the
+// launcher stands between the planter and the defenders, who come from the south.
+level.rush_def[6]["sector"] = 3
+level.rush_def[6]["id"] = "B"
+level.rush_def[6]["label"] = "Nebelwerfer"
+level.rush_def[6]["angles"] = 0
+level.rush_def[6]["look"] = ( 2785 -2176 -300 )
+level.rush_def[6]["stand"] = ( 2785 -2126 -352 )
+level.rush_def[6]["cover1"] = ( 2700 -2030 -363 )
+level.rush_def[6]["cover2"] = ( 2900 -2330 -353 )
+level.rush_def[6]["radius"] = 500
+level.rush_def[6]["damage"] = 200
+level.rush_def[6]["destroyed_hook"] = global/feho/rush_presets/m3l3.scr::nebelwerfer_destroyed
+
+end 1
+
+// Called by maps/m3l3.scr, which removes $exploder in normal mode.
+prepare_map:
+    // The walls of the farm are breached from the start, as in normal mode: bots do not see
+    // the intact ones. All are renamed, to keep global/exploder.scr away from them.
+    for (local.i = $exploder.size; local.i >= 1; local.i--)
+    {
+        local.wall = $exploder[local.i]
+        local.wall.targetname = "rush_wall"
+        local.wall remove
+    }
+    for (local.i = $explodersmashed.size; local.i >= 1; local.i--)
+        $explodersmashed[local.i].targetname = "rush_breach"
+
+    // From the battery to the church. maps/m3l3.scr then puts the bullet collision on the launcher.
+    $scene7_nebelwerfer2.origin = ( 2760 -2230 -341 )
+    $scene7_nebelwerfer2.angles = ( 7 0 0 )
+    $scene7_nebelwerfer2_destroyed.origin = $scene7_nebelwerfer2.origin
+    $scene7_nebelwerfer2_destroyed.angles = $scene7_nebelwerfer2.angles
+    $scene7_nebelwerfer2_exploder.origin = ( 2803 -2228 -323 )
+end
+
+// Called by rush.scr when a sector is set up.
+start_sector local.sector:
+    if (local.sector == 1)
+    {
+        waitthread toggle "P" 1
+        waitthread toggle "U" 1
+    }
+    else if (local.sector == 2)
+    {
+        waitthread toggle "P" 0
+        waitthread toggle "U" 0
+        waitthread toggle "Q" 1
+        waitthread toggle "V" 1
+    }
+    else if (local.sector == 3)
+    {
+        waitthread toggle "Q" 0
+        waitthread toggle "V" 0
+        waitthread toggle "R" 1
+        waitthread toggle "W" 1
+        // The church and the fields around it, without the farm: the squads of the defenders
+        // would otherwise go on spawning there, and the church would fall undefended.
+        level.squad_spawn_center = ( 1700 -2700 -300 )
+        level.squad_spawn_max_distance = 2000
+    }
+end
+
+toggle local.prefix local.on:
+    for (local.i = 1; local.i <= 10; local.i++)
+    {
+        local.name = local.prefix + local.i
+        if (local.on == 1)
+            $(local.name) enablespawn
+        else
+            $(local.name) disablespawn
+    }
+end
+
+// Called by maps/m3l3.scr before prespawn: the engine lists the spawn points once,
+// at that moment, and ignores any created later.
+add_spawns:
+    // The groups of the normal mode, whose front line moves with time.
+    $alh disablespawn
+    $axh disablespawn
+    for (local.i = 2; local.i <= 9; local.i++)
+    {
+        $("al" + local.i) disablespawn
+        $("ax" + local.i) disablespawn
+    }
+
+    // P: north side of the village (sector 1)
+    waitthread add_spawn allied "P1" ( 2050 4800 -197 ) 0
+    waitthread add_spawn allied "P2" ( 2250 4700 -207 ) 0
+    waitthread add_spawn allied "P3" ( 2450 4800 -199 ) 0
+    waitthread add_spawn allied "P4" ( 2650 4700 -208 ) 0
+    waitthread add_spawn allied "P5" ( 1900 4600 -214 ) 0
+    waitthread add_spawn allied "P6" ( 2100 4600 -210 ) 0
+    waitthread add_spawn allied "P7" ( 2450 4600 -214 ) 0
+    waitthread add_spawn allied "P8" ( 2000 4450 -217 ) 0
+    waitthread add_spawn allied "P9" ( 2650 4850 -197 ) 0
+    waitthread add_spawn allied "P10" ( 2250 4860 -199 ) 0
+
+    // Q: Q1 to Q5 in the farmyard, Q6 to Q10 in the street (sector 2). The only way from the
+    // street into the yard is the narrow door of the stockpile house, hence both groups.
+    waitthread add_spawn allied "Q1" ( 3120 2500 -230 ) -60
+    waitthread add_spawn allied "Q2" ( 3200 2590 -242 ) -60
+    waitthread add_spawn allied "Q3" ( 3090 2400 -227 ) -60
+    waitthread add_spawn allied "Q4" ( 3370 2540 -210 ) -60
+    waitthread add_spawn allied "Q5" ( 3510 2650 -256 ) -90
+    waitthread add_spawn allied "Q6" ( 4350 3650 -271 ) -20
+    waitthread add_spawn allied "Q7" ( 4700 3560 -280 ) -100
+    waitthread add_spawn allied "Q8" ( 4350 3850 -255 ) -20
+    waitthread add_spawn allied "Q9" ( 4570 3860 -277 ) -60
+    waitthread add_spawn allied "Q10" ( 4500 3680 -270 ) -60
+
+    // R: R1 to R5 in the north aisle of the church, R6 to R10 in the field to the north
+    // (sector 3). The church has a single door, hence both groups.
+    waitthread add_spawn allied "R1" ( 1660 -2070 -271 ) 180
+    waitthread add_spawn allied "R2" ( 1760 -2070 -271 ) 180
+    waitthread add_spawn allied "R3" ( 1860 -2070 -271 ) 180
+    waitthread add_spawn allied "R4" ( 1960 -2070 -271 ) 180
+    waitthread add_spawn allied "R5" ( 1670 -2180 -271 ) 180
+    waitthread add_spawn allied "R6" ( 1750 -1050 -315 ) -90
+    waitthread add_spawn allied "R7" ( 1900 -1150 -319 ) -90
+    waitthread add_spawn allied "R8" ( 2050 -1050 -324 ) -90
+    waitthread add_spawn allied "R9" ( 1950 -1300 -320 ) -90
+    waitthread add_spawn allied "R10" ( 1800 -1250 -315 ) -90
+
+    // U: south end of the east lane (sector 1)
+    waitthread add_spawn axis "U1" ( 4950 1050 -305 ) 90
+    waitthread add_spawn axis "U2" ( 5150 1200 -302 ) 100
+    waitthread add_spawn axis "U3" ( 4900 900 -307 ) 90
+    waitthread add_spawn axis "U4" ( 5100 900 -308 ) 95
+    waitthread add_spawn axis "U5" ( 5280 1050 -303 ) 100
+    waitthread add_spawn axis "U6" ( 4870 750 -307 ) 90
+    waitthread add_spawn axis "U7" ( 5250 850 -305 ) 100
+    waitthread add_spawn axis "U8" ( 5180 700 -309 ) 95
+    waitthread add_spawn axis "U9" ( 5290 1300 -302 ) 100
+    waitthread add_spawn axis "U10" ( 4850 1200 -302 ) 90
+
+    // V: south of the farm (sector 2)
+    waitthread add_spawn axis "V1" ( 3400 -1000 -334 ) 90
+    waitthread add_spawn axis "V2" ( 3620 -1040 -328 ) 90
+    waitthread add_spawn axis "V3" ( 3900 -1000 -317 ) 90
+    waitthread add_spawn axis "V4" ( 3500 -1200 -329 ) 90
+    waitthread add_spawn axis "V5" ( 3750 -1200 -317 ) 90
+    waitthread add_spawn axis "V6" ( 3650 -520 -335 ) 100
+    waitthread add_spawn axis "V7" ( 3760 -660 -331 ) 110
+    waitthread add_spawn axis "V8" ( 3900 -750 -326 ) 110
+    waitthread add_spawn axis "V9" ( 3620 -1330 -319 ) 90
+    waitthread add_spawn axis "V10" ( 3450 -820 -332 ) 90
+
+    // W: field south of the church (sector 3)
+    waitthread add_spawn axis "W1" ( 850 -3800 -359 ) 90
+    waitthread add_spawn axis "W2" ( 1050 -3850 -351 ) 90
+    waitthread add_spawn axis "W3" ( 1250 -3800 -340 ) 90
+    waitthread add_spawn axis "W4" ( 1450 -3850 -332 ) 90
+    waitthread add_spawn axis "W5" ( 1650 -3800 -321 ) 90
+    waitthread add_spawn axis "W6" ( 950 -4000 -358 ) 90
+    waitthread add_spawn axis "W7" ( 1150 -4000 -349 ) 90
+    waitthread add_spawn axis "W8" ( 1350 -4000 -339 ) 90
+    waitthread add_spawn axis "W9" ( 1550 -4000 -330 ) 90
+    waitthread add_spawn axis "W10" ( 1750 -4000 -320 ) 90
+end
+
+add_spawn local.side local.name local.origin local.angle:
+    if (local.side == "allied")
+        spawn info_player_allied origin local.origin angle local.angle targetname local.name
+    else
+        spawn info_player_axis origin local.origin angle local.angle targetname local.name
+    $(local.name) disablespawn
+end
+
+// Called by maps/m3l3.scr before prespawn, once everything is in place. Only the bombs can destroy the objectives.
+// The stock half-track thinker makes it vulnerable, so Rush does not run it.
+protect_objectives:
+    cache models/emitters/explosion_tank.tik
+
+    $halftrack rendereffects "-shadow"
+    $halftrack solid
+    $halftrack removeondeath 0
+    $halftrack nodamage
+    local.gun = $halftrack QueryTurretSlotEntity 0
+    if (local.gun)
+        local.gun nodamage
+
+    // Without this type, the stock wreck script lets a crew out.
+    $scene4_tank.type = "empty_tiger"
+    $scene4_tank removeondeath 0
+    $scene4_tank nodamage
+    local.gun = $scene4_tank QueryTurretSlotEntity 0
+    if (local.gun)
+        local.gun nodamage
+    local.gun = $scene4_tank QueryTurretSlotEntity 1
+    if (local.gun)
+        local.gun nodamage
+
+    // For the fires and flying chunks of stockpile_destroyed.
+    exec global/exploder.scr
+
+    // The bombs of the mission would pass for ours.
+    for (local.i = 1; local.i <= 4; local.i++)
+    {
+        $("scene7_solid_bombpoint" + local.i) remove
+        $("scene7_glowing_bombpoint" + local.i) remove
+        $("scene7_nebelwerfer" + local.i + "_destroyed") hide
+        $("scene7_nebelwerfer" + local.i + "_destroyed") notsolid
+    }
+
+    // The collision that maps/m3l3.scr puts on the launchers stops bullets only. At the
+    // battery, the map itself stops the players.
+    $scene7_nebelwerfer2 setsize ( -60 -40 0 ) ( 60 40 76 )
+    $scene7_nebelwerfer2 solid
+end
+
+halftrack_destroyed:
+    local.origin = $halftrack.origin
+    local.angles = $halftrack.angles
+    local.brushmodel = $halftrack_mask.brushmodel
+
+    $halftrack playsound explode_tank
+    $halftrack thread global/vehicles_thinkers.scr::spawn_fx models/fx/fx_tank_explosion.tik
+    // The explosion covers the swap.
+    wait 0.3
+
+    local.gun = $halftrack QueryTurretSlotEntity 0
+    if (local.gun)
+    {
+        $halftrack DetachTurretSlot 0
+        local.gun remove
+    }
+    if ($halftrack_gunnershield)
+        $halftrack_gunnershield remove
+    $halftrack remove
+
+    // The hull is the solid part: the box of the wreck model is wider.
+    waitthread global/vehicles_thinkers.scr::damaged_collision local.angles local.origin local.brushmodel
+    local.wreck = waitthread global/vehicles_thinkers.scr::spawn_damaged_new models/vehicles/sdkfz_green_d.tik local.angles local.origin
+    local.wreck notsolid
+end
+
+// self is the objective. rush_objective.scr removes the prop.
+cache_destroyed:
+    exec global/model.scr self.look models/emitters/explosion_tank.tik
+end
+
+tiger_destroyed:
+    $scene4_tank stoploopsound
+    $scene4_tank thread global/vehicles_thinkers.scr::tank_killed
+end
+
+// One burst per hole in the wall, from north to south.
+stockpile_destroyed:
+    exec global/exploder.scr::explode 1
+    wait 0.3
+    exec global/exploder.scr::explode 2
+    wait 0.3
+    exec global/exploder.scr::explode 3
+end
+
+nebelwerfer_destroyed:
+    $scene7_nebelwerfer2_exploder anim start
+    // The explosion covers the swap.
+    wait 0.3
+
+    $scene7_nebelwerfer2_weaponmask_destroyed.origin = $scene7_nebelwerfer2.origin
+    $scene7_nebelwerfer2_weaponmask_destroyed.angles = $scene7_nebelwerfer2.angles
+    $scene7_nebelwerfer2_weaponmask remove
+    $scene7_nebelwerfer2 remove
+    $scene7_nebelwerfer2_destroyed show
+    $scene7_nebelwerfer2_destroyed setsize ( -60 -40 0 ) ( 60 40 76 )
+    $scene7_nebelwerfer2_destroyed solid
+end

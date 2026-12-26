@@ -1,6 +1,6 @@
 # Rush mode: design and module contract
 
-`m5l3` and `m1l2b`: Allies attack, Axis defend, three sectors with two objectives each.
+`m5l3`, `m1l2b` and `m3l3`: Allies attack, Axis defend, three sectors with two objectives each.
 The maps play normal ticket Team-Match unless cvar `g_rush` is `1`.
 
 Needs our `game.so` with `startteamrespawn` and `#walkable` brush models in the
@@ -25,6 +25,24 @@ m1l2b, whose objectives are the tanks, truck and munitions of the map itself:
 | 1. Depot road | Tiger | Supply Truck |
 | 2. Munitions hall | Tiger | Munitions Cache |
 | 3. Workshop | Panzer IV | Tiger Hull |
+
+m3l3, whose objectives are the vehicles and a rocket launcher of the map itself, plus three ammunition props:
+
+| Sector | A | B |
+| --- | --- | --- |
+| 1. Village | Half-track | Munitions Cache |
+| 2. Farm | Tiger | Shell Stockpile |
+| 3. Church | Church Munitions | Nebelwerfer |
+
+On m3l3, Rush has no moving front line, no air raid on the half-track, and the half-track does not
+fire. The walls of the farm are breached from the start, as in normal mode: bots do not see the
+intact ones. Half of the attackers of sector 2 spawn in the farmyard, because the only way in from
+the street is the door of the farmhouse. The rocket battery is not used: it is too open, and about 13,000 units
+on foot from the farm. One of its launchers stands behind the church instead. The church has a
+single door, to the west: half of the attackers of sector 3 spawn in its north aisle, otherwise
+the whole fight stays in front of that door. From sector 3 on,
+nobody spawns near a squad leader who is still at the farm (`level.squad_spawn_center`): the
+defenders would otherwise keep coming back there. Living players are never moved.
 
 ## Rules
 
@@ -79,6 +97,12 @@ map is the objective), `exploder` and `exploder2` (map `#set`s to blow up), `wre
 remove) and `destroyed_hook` (unquoted script label, threaded when the objective explodes).
 
 `look` must stay clear of the prop: if the prop hides it from `stand`, nobody can arm it.
+
+The navigation mesh ignores vehicles: put `stand` where bots arrive in a straight line without
+crossing the hull, and on the side that hides the planter from the defenders.
+
+`rush_bots.scr` gives each job to the nearest bot in a straight line. Next to an outer wall, that
+is often a bot on the wrong side of it: keep `stand` away from such walls.
 
 ## Scoreboard
 

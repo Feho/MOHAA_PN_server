@@ -480,6 +480,11 @@ can_spawn_here local.spawn_pos local.team:
 	if (local.spawn_pos == NIL)
 		end 0
 
+	// Set by a map script when the fight moves: squadmates of a leader who stayed behind
+	// then use the normal spawn points.
+	if (level.squad_spawn_center != NIL && !(vector_within local.spawn_pos level.squad_spawn_center level.squad_spawn_max_distance))
+		end 0
+
 	for (local.i = 1; local.i <= $player.size; local.i++)
 	{
 		local.other = $player[local.i]
