@@ -158,8 +158,14 @@ start_leader_position_tracking local.leader_entity:
     if (local.leader_entity == NIL)
         end
     
-    // Clear any old tracking flag before starting a new thread
-    local.leader_entity.squad_stop_tracking = NIL
+    // Each tracking gets its own id. A thread that finds another id for its entnum has been
+    // replaced or stopped, and must leave the history alone: two threads writing to the same
+    // history would leave holes in it.
+    if (level.squad_tracking_count == NIL)
+        level.squad_tracking_count = 0
+    level.squad_tracking_count++
+    level.squad_tracking_id[local.leader_entity.entnum] = level.squad_tracking_count
+    level.squad_leader_positions[local.leader_entity.entnum] = NIL
     // local.leader_entity light 0.9 0.0 0.0 50
     thread track_leader_positions local.leader_entity
     //println ("Squad Mod: Started position tracking for " + netname local.leader_entity)
@@ -169,7 +175,8 @@ stop_leader_position_tracking local.leader_entity:
     if (local.leader_entity == NIL)
         end
     
-    local.leader_entity.squad_stop_tracking = 1
+    level.squad_tracking_id[local.leader_entity.entnum] = NIL
+    level.squad_leader_positions[local.leader_entity.entnum] = NIL
     //println ("Squad Mod: Signaled position tracking to stop for " + netname local.leader_entity)
 end
 
@@ -178,6 +185,7 @@ track_leader_positions local.leader_entity:
         end
 
     local.leader_entnum = local.leader_entity.entnum
+    local.tracking_id = level.squad_tracking_id[local.leader_entnum]
     local.history_index = 1
     local.last_recorded_pos = local.leader_entity.origin
     level.squad_leader_positions[local.leader_entnum][1] = local.last_recorded_pos
@@ -187,11 +195,14 @@ track_leader_positions local.leader_entity:
     {
         wait level.squad_leader_pos_update_interval
 
-        if (!local.leader_entity || local.leader_entity.squad_stop_tracking == 1 || local.leader_entity.health <= 0)
+        // Replaced or stopped: see start_leader_position_tracking.
+        if (level.squad_tracking_id[local.leader_entnum] != local.tracking_id)
+            end
+
+        if (!local.leader_entity || local.leader_entity.health <= 0)
         {
-            if (local.leader_entity) { local.leader_entity.squad_stop_tracking = NIL }
             level.squad_leader_positions[local.leader_entnum] = NIL
-            //println ("Squad Mod: Stopping tracking for entnum " + local.leader_entnum + " (NIL, flagged, or dead).")
+            //println ("Squad Mod: Stopping tracking for entnum " + local.leader_entnum + " (NIL or dead).")
             end
         }
 
@@ -466,6 +477,8 @@ end local.base_pos // Fallback to the recorded position if trace fails or finds 
 // $player contains bots as well as humans (see koth.scr:197 — it walks $player and
 // filters with isBot), so both are covered by this single loop.
 can_spawn_here local.spawn_pos local.team:
+	if (local.spawn_pos == NIL)
+		end 0
 
 	for (local.i = 1; local.i <= $player.size; local.i++)
 	{
@@ -984,6 +997,7 @@ reset:
     level.squad_leaders = NIL
     level.player_squad_info = NIL
     level.squad_leader_positions = NIL
+    level.squad_tracking_id = NIL // stops the running trackings
 end
 
 update_squad_hud local.player:
