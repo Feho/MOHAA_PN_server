@@ -41,6 +41,7 @@ main:
 	local.master aliascache radio_cooldown1 sound/dialogue/M3L2/A/dfr_m3l3_348k.wav soundparms 1.0 0.0 1.0 0.0 80 112 dialog streamed maps "m dm obj"
 	// obj_dmsd.scr sounds — some aliases have narrow map scopes, register here to cover all maps
 	local.master aliascache bombtick1 sound/items/Item_Timer_01.wav soundparms 0.7 0.0 1.0 0.0 10000 10000 local loaded maps "m dm obj"
+	local.master aliascache plantbomb1 sound/items/Item_BangaloreAssemble_01.wav soundparms 1.0 0.0 1.0 0.0 100 2000 item loaded maps "m dm obj"
 	local.master aliascache final_countdown sound/items/final_countdown.wav soundparms 1.3 0.0 1.0 0.0 10000 10000 local loaded maps "m dm obj"
 	local.master aliascache dfr_objective_o01 sound/dialogue/Multiplayer/a/AMdfr_o_04a.wav soundparms 1.2 0.0 1.0 0.0 10000 10000 local streamed maps "m dm obj"
 	local.master aliascache dfr_objective_o02 sound/dialogue/Multiplayer/a/AMdfr_o_04h.wav soundparms 1.2 0.0 1.0 0.0 10000 10000 local streamed maps "m dm obj"

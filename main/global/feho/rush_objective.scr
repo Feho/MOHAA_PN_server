@@ -81,7 +81,7 @@ read_time local.name local.default:
         local.value = local.default
 end local.value
 
-// Stock aliases for these sounds are limited to dm and obj maps.
+// Stock aliases for these sounds do not cover every map (bombtick1 skips m1l2b, for example).
 register_sounds:
     if (level.rush_objective_sounds == 1)
         end
@@ -89,6 +89,7 @@ register_sounds:
 
     // Never remove it: its destructor resets the whole script VM.
     local.master = spawn ScriptMaster
+    local.master aliascache bombtick1 sound/items/Item_Timer_01.wav soundparms 0.7 0.0 1.0 0.0 10000 10000 local loaded maps "m dm moh obj"
     local.master aliascache final_countdown sound/items/final_countdown.wav soundparms 1.3 0.0 1.0 0.0 10000 10000 local loaded maps "m dm moh obj"
     local.master aliascache plantbomb1 sound/items/Item_BangaloreAssemble_01.wav soundparms 1.0 0.0 1.0 0.0 100 2000 item loaded maps "m dm moh obj"
     local.master aliascache dfr_objective_o1 sound/dialogue/Multiplayer/a/AMdfr_o_04a.wav soundparms 1.2 0.0 1.0 0.0 10000 10000 local loaded maps "m dm moh obj"
