@@ -330,46 +330,6 @@ event_player_damaged local.attacker local.damage local.inflictor local.position 
             local.attacker.hitmarker = 0
     }
 
-    if (!self || randomint(12) != 1 || !isAlive self || self.has_grenade || !isBot self) end
-
-    self.has_grenade = 1
-
-    self takeall
-
-    if (self.dmteam == "axis")
-        self item "models/weapons/steilhandgranate.tik"
-    else
-        self item "models/weapons/m2frag_grenade.tik"
-
-    self ammo grenade -3
-
-    wait 0.2
-    if (!self) end
-
-    self weapnext
-
-    while (1)
-    {
-        wait 1
-        if (!self) end
-
-        if (!self.isAlive)
-        {
-            self.has_grenade = 0
-            end
-        }
-
-        local.wpn = waitthread global/feho/utils.scr::get_weapon self
-        local.wpnclass = waitthread global/feho/utils.scr::get_wpnclass local.wpn
-
-        if (local.wpnclass != "grenade")
-        {
-            self.has_grenade = 0
-            self giveweapon self.weapon_model
-            end
-        }
-    }
-
     end
 
     local.left_foot = 9
