@@ -101,7 +101,7 @@ prepare_map:
     $truck01.angles = ( 0 0 0 )
 
     // The warehouse has a single way out, in full view of the road: this wreck covers it.
-    waitthread spawn_wreck ( -1130 2190 -255 ) 90 ( 57 140 115 )
+    waitthread spawn_wreck ( -1130 2190 -255 ) 90
 
     // Two piles of crates in the narrow ways through the yards. Bots do not see
     // crates and keep running into them.
@@ -266,17 +266,16 @@ end
 truck_destroyed:
     local.origin = $truck01.origin
     $truck01 remove
-    waitthread spawn_wreck local.origin 0 ( 140 57 115 )
+    waitthread spawn_wreck local.origin 0
 end
 
-// The default box of the model is wider than the truck and does not turn with it.
-spawn_wreck local.origin local.yaw local.half:
+// The default box of the model is wider than the truck. The box of a script_model turns with
+// it, so this one is given for a yaw of 0, whatever the yaw.
+spawn_wreck local.origin local.yaw:
     local.wreck = spawn script_model model "models/vehicles/opeltruck_d.tik" origin local.origin
     local.wreck.angles = ( 0 local.yaw 0 )
     local.wreck solid
-    local.x = 0 - local.half[0]
-    local.y = 0 - local.half[1]
-    local.wreck setsize ( local.x local.y 0 ) local.half
+    local.wreck setsize ( -140 -57 0 ) ( 140 57 115 )
 end
 
 cache_destroyed:
