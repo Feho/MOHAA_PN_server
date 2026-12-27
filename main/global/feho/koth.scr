@@ -33,6 +33,7 @@ main:
     level.koth_draw_threshold = 5      // |progress| below this at end = draw, no swing
     level.koth_swing_pct      = 15     // loser loses this % of starting tickets (auto-scales)
     level.koth_bot_order_interval = 3  // seconds between retries for bots outside the hill
+    level.koth_bot_order_max = 15      // seconds before a move still running is ordered again
     level.koth_bot_pct        = 50     // max % of each team's bots sent to the hill (rounded down)
 
     level.koth_xp_generation = 0
@@ -213,6 +214,7 @@ award_koth_participation local.generation:
         if (!(vector_within level.koth_origin local.player.origin level.koth_radius)) continue
 
         local.player.koth_xp_generation = local.generation
+        local.player.koth_xp_team = local.player.dmteam
         thread global/feho/xp.scr::award_xp local.player local.amount "KOTH PARTICIPATION"
     }
 end
@@ -238,15 +240,43 @@ koth_bot_loop local.generation:
             if (local.bot.koth_participant != local.generation) continue   // only ever set on bots
             if (!isalive local.bot || local.bot.isSpectator) continue
             if (local.bot.dmteam != "allies" && local.bot.dmteam != "axis") continue
+
+            // A squad leader's order or a radio job comes before the hill.
+            if (waitthread koth_bot_is_busy local.bot)
+            {
+                waitthread koth_release_bot local.bot local.generation
+                continue
+            }
+
             if (vector_within level.koth_origin local.bot.origin level.koth_radius) continue
 
+            // A new order restarts the path and any door detour, so let a running one
+            // finish. Renew it after koth_bot_order_max in case the bot is stuck.
+            if (local.bot.koth_bot_generation == local.generation && level.time < local.bot.koth_order_until)
+            {
+                local.status = local.bot bot_commandstatus local.bot.koth_order_id
+                if (local.status == "running") continue
+            }
+
             local.bot.koth_bot_generation = local.generation
-            local.bot bot_movenear level.koth_origin local.move_radius
+            local.bot.koth_order_until = level.time + level.koth_bot_order_max
+            local.bot.koth_order_id = local.bot bot_movenear level.koth_origin local.move_radius
         }
 
         wait level.koth_bot_order_interval
     }
 end
+
+/*
+koth_bot_is_busy <bot> — 1 while the bot holds a position for its squad leader, or
+is the one sent to use, defuse or destroy the radio. A scripted move would override both.
+*/
+koth_bot_is_busy local.bot:
+    if (local.bot.isHoldingPosition == 1)
+        end 1
+    if (level.radio_active == 1 && (local.bot == level.radio_operator || local.bot == level.radio_runner))
+        end 1
+end 0
 
 /*
 koth_assign_bots <team> <generation> — flag at most koth_bot_pct of the team's
@@ -299,8 +329,12 @@ may still be controlled by map-specific scripts.
 koth_release_bot local.bot local.generation:
     if (local.bot.koth_bot_generation != local.generation) end
 
-    local.bot bot_releasecontrol
     local.bot.koth_bot_generation = NIL
+
+    // The squad order already replaced ours: releasing control would cancel it.
+    if (local.bot.isHoldingPosition == 1) end
+
+    local.bot bot_releasecontrol
 end
 
 /*
@@ -347,6 +381,7 @@ award_koth_victory local.winner local.generation:
         if (isBot local.player) continue
         if (local.player.dmteam != local.winner) continue
         if (local.player.koth_xp_generation != local.generation) continue
+        if (local.player.koth_xp_team != local.winner) continue   // fought for the other team
 
         thread global/feho/xp.scr::award_xp local.player local.amount "KOTH VICTORY"
     }
