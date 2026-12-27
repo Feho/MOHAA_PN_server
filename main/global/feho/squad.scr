@@ -1,7 +1,7 @@
 /*
 # Squad mod
 
-This mod allows players to be attached to one of the 3 or 4 squads per team.
+This mod allows players to be attached to one of the 6 squads per team.
 A squad consists of 4 players, and each player can only be in one squad.
 The first player to join a squad is the squad leader.
 Each time a player is killed, he respawns near his squad leader.
@@ -28,9 +28,9 @@ so a dead bot in the slot blocks squad respawns until something else promotes.
 
 ### Respawning near the squad leader
 
-To be able to respawn near the squad leader, we need to store the last ten positions of the squad leader in an array.
+To be able to respawn near the squad leader, we need to store the last 20 positions of the squad leader in an array.
 A new position is added to the array when the squad leader moves by a certain distance, and the oldest position is removed from the array.
-When a player spawns (event_player_spawned), we check if he is in a squad. If he is, we check if the squad leader is alive. If the squad leader is alive, we respawn the player at one of the last ten positions of the squad leader.
+When a player spawns (event_player_spawned), we check if he is in a squad. If he is, we check if the squad leader is alive. If the squad leader is alive, we respawn the player at one of the last 20 positions of the squad leader.
 
 A candidate position is rejected if any player is within 80 units (telefrag guard), or if a
 living enemy within `level.squad_spawn_enemy_radius` has line of sight to it — that's the
@@ -99,11 +99,14 @@ init_squad_system:
     //println "Squad Mod System Initialized."
 end
 
-// Prints squads and their members for debugging every 10 seconds
+// Prints squads and their members every 30 seconds while the squad_debug cvar is 1
 monitor_squads:
     while(1)
     {
         wait 30
+
+        if (getcvar "squad_debug" != "1")
+            continue
 
         for (local.team_idx = 1; local.team_idx <= 2; local.team_idx++)
         {
@@ -134,11 +137,6 @@ get_team_idx_internal local.team_name:
     if (local.team_name == "axis")
         end 2
 end 0 // 0 for spectator or unknown
-
-min_val local.a local.b:
-    if (local.a < local.b)
-        end local.a
-end local.b
 
 // ============================================================================
 // PREDICATES - Used with array_filter callback pattern
@@ -530,7 +528,8 @@ can_spawn_here local.spawn_pos local.team:
 		// opposite convention from trace (see pk3s_codebase.md:22011).
 		if (sighttrace ( local.other.origin + ( 0 0 48 ) ) ( local.spawn_pos + ( 0 0 48 ) ) 1)
 		{
-            println("Squad Mod: Spawn position " + local.spawn_pos + " is exposed to " + netname local.other)
+            if (getcvar "squad_debug" == "1")
+                println("Squad Mod: Spawn position " + local.spawn_pos + " is exposed to " + netname local.other)
 			end 0
 		}
 	}
@@ -657,6 +656,18 @@ event_player_spawned:
             end
         }
         wait 0.1
+    }
+
+    // Dead: keep the slot for the respawn, but free it if they go to spectator meanwhile.
+    // No spawn event would do it, since a spectator never spawns.
+    while (local.player && !local.player.isAlive)
+    {
+        if (local.player.dmteam == "spectator")
+        {
+            thread handle_player_leaving_squad local.player
+            end
+        }
+        wait 0.5
     }
 end
 
