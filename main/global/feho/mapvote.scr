@@ -9,7 +9,8 @@ Features:
 - Opens voting at a fixed elapsed time (7:00 since round start), once per map
 - Players vote by typing '1' or '2' in chat
 - Prevents duplicate voting per player
-- Announces results and sets nextmap cvar
+- Shows the options, the votes and the result in a shared HUD panel (indices 194-198,
+  see docs/hud_indices.md), then sets nextmap cvar
 - Falls back to option 1 on a tie or no votes
 */
 
@@ -29,6 +30,9 @@ main:
 
     // Timing knobs in one place so the open time and window stay in sync.
     level.vote_open_time = 420   // 7:00 since round start — when the vote opens
+    level.vote_duration = 60     // seconds the vote stays open
+    level.vote_result_time = 10  // seconds the result stays on screen
+    level.vote_hud_base = 194    // 194-198: panel, title, option 1, option 2, hint
 
     waitthread clear_stale_nextmap
 
@@ -82,27 +86,33 @@ start_map_vote:
     if (level.vote_option1 == "" || level.vote_option2 == "")
     {
         level.voting_active = 0
-        stuffsrv "say Map voting error: Could not determine vote options"
+        println "[MapVote] could not determine vote options"
         end
     }
 
     level.vote_option1_display = waitthread get_map_display_name level.vote_option1
     level.vote_option2_display = waitthread get_map_display_name level.vote_option2
 
-    for (local.i = 0; local.i < 3; local.i++)
-    {
-        wait 0.1
-        stuffsrv ("say [MAP VOTE] 1: " + level.vote_option1_display)
-        wait 0.1
-        stuffsrv ("say [MAP VOTE] 2: " + level.vote_option2_display)
-        wait 20
+    println ("[MapVote] open: 1=" + level.vote_option1 + " 2=" + level.vote_option2)
 
-        // The round ended first: maprotate.scr has already used the result.
-        if (level.voting_active != 1)
-            end
+    // maprotate.scr closes the vote itself when the round ends first.
+    level.vote_end_time = level.time + level.vote_duration
+    local.tick = 0
+    while (level.voting_active == 1 && level.time < level.vote_end_time)
+    {
+        // The countdown changes every second. The rest is sent again every 5 seconds for
+        // clients that join during the vote.
+        if (local.tick % 5 == 0)
+            waitthread draw_vote_panel
+        waitthread draw_vote_title
+        local.tick++
+        wait 1
     }
 
-    thread commit_vote
+    if (level.voting_active == 1)
+        waitthread commit_vote
+
+    waitthread show_vote_result
 end
 
 determine_vote_options local.current_map:
@@ -173,7 +183,7 @@ get_map_display_name local.map:
     if (local.maps[local.map] == NIL || local.maps[local.map] == "")
         end local.map
 
-    end (local.maps[local.map] + " (" + local.map + ")")
+    end local.maps[local.map]
 end
 
 event_player_textMessage local.text local.is_team:
@@ -199,6 +209,7 @@ event_player_textMessage local.text local.is_team:
         level.vote_map1_tally++
         local.player.hasVoted = 1
         local.player iprint ("Vote recorded for: " + level.vote_option1_display)
+        waitthread draw_vote_options
 
         // Optional: Announce vote count update
         // stuffsrv ("say " + (netname local.player) + " voted for " + level.vote_option1)
@@ -208,6 +219,7 @@ event_player_textMessage local.text local.is_team:
         level.vote_map2_tally++
         local.player.hasVoted = 1
         local.player iprint ("Vote recorded for: " + level.vote_option2_display)
+        waitthread draw_vote_options
 
         // Optional: Announce vote count update  
         // stuffsrv ("say " + (netname local.player) + " voted for " + level.vote_option2)
@@ -230,18 +242,8 @@ leading_option:
 end level.vote_option1
 
 commit_vote:
-    // Close the vote before announcing, so the totals shown are the final ones.
     level.voting_active = 0
     local.winning_map = waitthread leading_option
-
-    // Tally votes and announce results
-    wait 0.1
-    stuffsrv "say MAP VOTE RESULTS:"
-    wait 0.1
-    stuffsrv ("say " + level.vote_option1_display + ": " + level.vote_map1_tally + " votes")
-    wait 0.1
-    stuffsrv ("say " + level.vote_option2_display + ": " + level.vote_map2_tally + " votes")
-    wait 0.1
 
     // Set the nextmap cvar if we have a winner from voting
     if (local.winning_map != "")
@@ -249,8 +251,61 @@ commit_vote:
         waitthread global/feho/maprotate.scr::record_current_map (getcvar "mapname")
         setcvar "nextmap" local.winning_map
         setcvar "feho_nextmap" local.winning_map
-        wait 0.1
-        // stuffsrv ("say Server setting next map to: " + local.winning_map)
+    }
+end
+
+// ============================================================================
+// HUD
+// ============================================================================
+// Identical for every player, so it uses the global huddraw_* family. It sits on the
+// left, above the radio status (y 330) and the squad list (y 380).
+
+draw_vote_panel:
+    waitthread global/feho/hud_lib.scr::draw_rect_color_global level.vote_hud_base "left" "top" 8 236 300 84 ( 0.05 0.05 0.05 ) 0.6
+    waitthread draw_vote_options
+    waitthread draw_vote_line 4 296 ( 0.8 0.8 0.8 ) "Type 1 or 2 in chat to vote"
+end
+
+draw_vote_title:
+    local.left = int(level.vote_end_time - level.time + 0.5)
+    waitthread draw_vote_line 1 242 ( 1.0 0.85 0.3 ) ("NEXT MAP VOTE - " + local.left + "s")
+end
+
+draw_vote_options:
+    waitthread draw_vote_line 2 260 ( 1.0 1.0 1.0 ) ("1: " + level.vote_option1_display + " [" + level.vote_map1_tally + "]")
+    waitthread draw_vote_line 3 276 ( 1.0 1.0 1.0 ) ("2: " + level.vote_option2_display + " [" + level.vote_map2_tally + "]")
+end
+
+draw_vote_line local.offset local.y local.rgb local.text:
+    local.idx = level.vote_hud_base + local.offset
+    huddraw_font local.idx "courier-16"
+    huddraw_align local.idx "left" "top"
+    huddraw_rect local.idx 16 local.y 284 16
+    huddraw_color local.idx local.rgb[0] local.rgb[1] local.rgb[2]
+    huddraw_string local.idx local.text
+    huddraw_alpha local.idx 1.0
+end
+
+// Turn the panel into the result, with the winner in green, then hide it.
+show_vote_result:
+    local.winner = 2
+    local.name = level.vote_option1_display
+    local.winning_map = waitthread leading_option
+    if (local.winning_map == level.vote_option2)
+    {
+        local.winner = 3
+        local.name = level.vote_option2_display
     }
 
+    println ("[MapVote] result: " + level.vote_option1 + "=" + level.vote_map1_tally + " " + level.vote_option2 + "=" + level.vote_map2_tally + " next=" + local.name)
+
+    waitthread draw_vote_options
+    huddraw_color (level.vote_hud_base + local.winner) 0.5 1.0 0.5
+    waitthread draw_vote_line 1 242 ( 1.0 0.85 0.3 ) "VOTE RESULT"
+    waitthread draw_vote_line 4 296 ( 0.5 1.0 0.5 ) ("Next map: " + local.name)
+
+    wait level.vote_result_time
+
+    for (local.i = 0; local.i <= 4; local.i++)
+        huddraw_alpha (level.vote_hud_base + local.i) 0.0
 end

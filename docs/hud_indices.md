@@ -15,6 +15,7 @@ The active shared and per-player systems reserve these ranges:
 | 160-162 | HVT | Shared event status |
 | 165-186 | Leaderboard | Spectator-only table |
 | 190-193 | Rush | Shared objective panel, objective A, objective B, sector |
+| 194-198 | Map vote | Shared panel, title, option 1, option 2, hint |
 | 230-231 | Radio | Per-player objective status |
 | 232-236 | Radio | Per-player artillery targeting view |
 | 240-248 | Tickets | Shared ticket bars and messages |
