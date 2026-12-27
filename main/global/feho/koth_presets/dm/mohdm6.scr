@@ -1,10 +1,5 @@
-// King of the Hill preset for m1l1.
+// King of the Hill preset for dm/mohdm6.
 // Mirrors radio_presets/<mapname>.scr: set zone config, return 1 on success.
-//
-// PLACEMENT IS PROVISIONAL: this origin is borrowed from the m1l1 radio preset
-// (a known-valid in-world coordinate) as a starting reference. The plan defers
-// final zone placement to playtest — the zone should sit on the natural fight
-// path / map center, not necessarily here. Retune during the adoption playtest.
 
 level.koth_origin = ( 580.47 -350.15 -151.88 )
 level.koth_radius = 350

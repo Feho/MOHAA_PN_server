@@ -118,8 +118,8 @@ koth_activate:
     level.koth_xp_generation++
     level.koth_active_xp_generation = level.koth_xp_generation
 
-    // Draw before the blocking announcement so debug mode exposes the HUD
-    // immediately. The timed capture window still begins after the announcement.
+    // Draw the HUD at once. The announcement below is only queued (notify.scr::show does
+    // not block), so the timed capture window starts right away too.
     level.koth_progress = 0
     waitthread update_koth_hud level.koth_duration 0 0
 
@@ -392,8 +392,9 @@ update_koth_hud — draw the shared timer + tug-of-war bar.
 
 This HUD is identical for every player, so it uses the global huddraw_* family.
 The old per-player redraw multiplied every command by the human player count and
-could backlog HUD updates. Static properties are refreshed once per second so a
-client joining during the event receives the complete HUD.
+could backlog HUD updates. The bars and the readout are sent only when they change.
+Everything is sent again once per second so a client joining during the event
+receives the complete HUD.
 
 OpenMoHAA centers an element's declared rectangle, not the rendered text. Text
 therefore needs a nonzero estimated width; width=0 placed its left edge at screen
@@ -417,9 +418,11 @@ update_koth_hud local.remaining local.allies_in local.axis_in:
     local.center_gap = 2
     local.half_w = (local.bar_w / 2) - local.center_gap
 
-    // Re-send static state periodically for clients that join after the event starts.
+    // Re-send everything periodically for clients that join after the event starts.
+    local.refresh = 0
     if (level.koth_hud_next_setup == NIL || level.time >= level.koth_hud_next_setup)
     {
+        local.refresh = 1
         waitthread global/feho/hud_lib.scr::draw_rect_color_global local.base "center" "top" 0 local.bar_y local.bar_w local.bar_h ( 0.05 0.05 0.05 ) 0.7
 
         local.title = "KING OF THE HILL"
@@ -442,9 +445,13 @@ update_koth_hud local.remaining local.allies_in local.axis_in:
 
     local.time_text = waitthread format_koth_time local.remaining
     local.timer_text = ("ALLIES " + local.allies_in + "              " + local.time_text + "                  " + local.axis_in + " AXIS")
-    local.timer_w = waitthread global/feho/hud_lib.scr::facfont20_width local.timer_text
-    huddraw_rect (local.base + 2) 47 92 local.timer_w 20
-    huddraw_string (local.base + 2) local.timer_text
+    if (local.refresh == 1 || local.timer_text != level.koth_hud_timer_text)
+    {
+        level.koth_hud_timer_text = local.timer_text
+        local.timer_w = waitthread global/feho/hud_lib.scr::facfont20_width local.timer_text
+        huddraw_rect (local.base + 2) 47 92 local.timer_w 20
+        huddraw_string (local.base + 2) local.timer_text
+    }
 
     // Multiply before dividing so progress maps smoothly to pixel width.
     local.allies_w = int((level.koth_progress * local.half_w) / 100)
@@ -463,23 +470,29 @@ update_koth_hud local.remaining local.allies_in local.axis_in:
     if (local.axis_w > 0)
         local.axis_w = int((local.axis_w + 1) / 2) * 2
 
-    if (local.allies_w <= 0)
-        huddraw_alpha (local.base + 4) 0.0
-    else
+    if (local.refresh == 1 || local.allies_w != level.koth_hud_allies_w || local.axis_w != level.koth_hud_axis_w)
     {
-        // Same anchored-edge pattern as tickets.scr::draw_ticket_fill.
-        local.allies_right_edge = 0 - local.center_gap
-        local.allies_center_x = local.allies_right_edge - (local.allies_w / 2)
-        waitthread global/feho/hud_lib.scr::draw_rect_color_global (local.base + 4) "center" "top" local.allies_center_x local.bar_y local.allies_w local.bar_h ( 0.375 0.575 0.81 ) 1.0
-    }
+        level.koth_hud_allies_w = local.allies_w
+        level.koth_hud_axis_w = local.axis_w
 
-    if (local.axis_w <= 0)
-        huddraw_alpha (local.base + 3) 0.0
-    else
-    {
-        local.axis_left_edge = local.center_gap
-        local.axis_center_x = local.axis_left_edge + (local.axis_w / 2)
-        waitthread global/feho/hud_lib.scr::draw_rect_color_global (local.base + 3) "center" "top" local.axis_center_x local.bar_y local.axis_w local.bar_h ( 0.81 0.34 0.27 ) 1.0
+        if (local.allies_w <= 0)
+            huddraw_alpha (local.base + 4) 0.0
+        else
+        {
+            // Same anchored-edge pattern as tickets.scr::draw_ticket_fill.
+            local.allies_right_edge = 0 - local.center_gap
+            local.allies_center_x = local.allies_right_edge - (local.allies_w / 2)
+            waitthread global/feho/hud_lib.scr::draw_rect_color_global (local.base + 4) "center" "top" local.allies_center_x local.bar_y local.allies_w local.bar_h ( 0.375 0.575 0.81 ) 1.0
+        }
+
+        if (local.axis_w <= 0)
+            huddraw_alpha (local.base + 3) 0.0
+        else
+        {
+            local.axis_left_edge = local.center_gap
+            local.axis_center_x = local.axis_left_edge + (local.axis_w / 2)
+            waitthread global/feho/hud_lib.scr::draw_rect_color_global (local.base + 3) "center" "top" local.axis_center_x local.bar_y local.axis_w local.bar_h ( 0.81 0.34 0.27 ) 1.0
+        }
     }
 
     waitthread update_koth_status_hud local.allies_in local.axis_in
