@@ -492,6 +492,7 @@ end NIL
 
 radio_destroyed_callback local.origin local.planting_team local.planter:
 	level.radio_active = 0
+	level.radio_destroyed_time = level.time
 	level.radio_cooldown = 0
 	level.radio_bomb_planted = 0
 
@@ -533,9 +534,11 @@ end
 // HUD — team-aware radio objective status (index base 230)
 // -------------------------------------------------------
 
+// Send an element only when it changes, plus a full refresh every 5s for clients
+// that were still loading. The panel goes away 15s after the radio is destroyed.
 radio_hud_loop:
 	local.hud_base = 230
-	while (1)
+	while (level.radio_active == 1 || level.time < level.radio_destroyed_time + 15)
 	{
 		for (local.i = 1; local.i <= $player.size; local.i++)
 		{
@@ -545,99 +548,113 @@ radio_hud_loop:
 
 			local.team = local.player.dmteam
 			if (local.team != level.radio_team && local.team != level.radio_enemy_team)
-			{
 				waitthread clear_radio_hud local.player local.hud_base
-				continue
-			}
-
-			ihuddraw_font local.player local.hud_base "default"
-			ihuddraw_align local.player local.hud_base "left" "top"
-			ihuddraw_rect local.player local.hud_base 30 330 0 0
-			ihuddraw_alpha local.player local.hud_base 1.0
-
-			ihuddraw_font local.player (local.hud_base + 1) "default"
-			ihuddraw_align local.player (local.hud_base + 1) "left" "top"
-			ihuddraw_rect local.player (local.hud_base + 1) 30 348 0 0
-			ihuddraw_alpha local.player (local.hud_base + 1) 1.0
-
-			if (level.radio_active != 1)
-			{
-				ihuddraw_color local.player local.hud_base 0.65 0.65 0.65
-				ihuddraw_color local.player (local.hud_base + 1) 0.8 0.8 0.8
-				ihuddraw_string local.player local.hud_base "RADIO DESTROYED"
-				if (local.team == level.radio_team)
-					ihuddraw_string local.player (local.hud_base + 1) "Artillery offline"
-				else
-					ihuddraw_string local.player (local.hud_base + 1) "Objective complete"
-			}
-			else if (level.radio_bomb_planted == 1)
-			{
-				ihuddraw_color local.player local.hud_base 1.0 0.35 0.2
-				ihuddraw_color local.player (local.hud_base + 1) 1.0 0.85 0.2
-				if (local.team == level.radio_team)
-				{
-					ihuddraw_string local.player local.hud_base "RADIO: BOMB PLANTED"
-					ihuddraw_string local.player (local.hud_base + 1) "Defuse required"
-				}
-				else
-				{
-					ihuddraw_string local.player local.hud_base "BOMB: PLANTED"
-					ihuddraw_string local.player (local.hud_base + 1) "Protect the radio"
-				}
-			}
-			else if (local.team == level.radio_team)
-			{
-				if (level.radio_aiming == 1)
-				{
-					ihuddraw_color local.player local.hud_base 1.0 0.75 0.25
-					ihuddraw_color local.player (local.hud_base + 1) 0.9 0.9 0.9
-					ihuddraw_string local.player local.hud_base "RADIO: IN USE"
-					ihuddraw_string local.player (local.hud_base + 1) "Selecting target"
-				}
-				else if (level.radio_cooldown > 0)
-				{
-					ihuddraw_color local.player local.hud_base 1.0 0.75 0.25
-					ihuddraw_color local.player (local.hud_base + 1) 0.9 0.9 0.9
-					ihuddraw_string local.player local.hud_base "RADIO: COOLDOWN"
-					ihuddraw_string local.player (local.hud_base + 1) (level.radio_cooldown + "s remaining")
-				}
-				else
-				{
-					ihuddraw_color local.player local.hud_base 0.35 1.0 0.35
-					ihuddraw_color local.player (local.hud_base + 1) 0.9 0.9 0.9
-					ihuddraw_string local.player local.hud_base "RADIO: READY"
-					if (waitthread player_near_radio local.player 160)
-						ihuddraw_string local.player (local.hud_base + 1) "Press USE to aim artillery"
-					else
-						ihuddraw_string local.player (local.hud_base + 1) "Use radio to call artillery"
-				}
-			}
 			else
-			{
-				ihuddraw_color local.player local.hud_base 1.0 0.45 0.25
-				ihuddraw_color local.player (local.hud_base + 1) 0.9 0.9 0.9
-				if (local.player.has_the_bomb == 1)
-				{
-					if (waitthread player_near_radio local.player 160)
-					{
-						ihuddraw_string local.player local.hud_base "BOMB: AT RADIO"
-						ihuddraw_string local.player (local.hud_base + 1) "Hold USE to plant"
-					}
-					else
-					{
-						ihuddraw_string local.player local.hud_base "BOMB: CARRY TO RADIO"
-						ihuddraw_string local.player (local.hud_base + 1) "Plant explosives"
-					}
-				}
-				else
-				{
-					ihuddraw_string local.player local.hud_base "BOMB: FIND EXPLOSIVES"
-					ihuddraw_string local.player (local.hud_base + 1) "Destroy the radio"
-				}
-			}
+				waitthread update_radio_hud local.player local.hud_base
 		}
 		wait 1
 	}
+
+	for (local.i = 1; local.i <= $player.size; local.i++)
+	{
+		if ($player[local.i] && !isBot $player[local.i])
+			waitthread clear_radio_hud $player[local.i] local.hud_base
+	}
+end
+
+update_radio_hud local.player local.hud_base:
+	local.defender = (local.player.dmteam == level.radio_team)
+	local.detail_color = ( 0.9 0.9 0.9 )
+
+	if (level.radio_active != 1)
+	{
+		local.color = ( 0.65 0.65 0.65 )
+		local.detail_color = ( 0.8 0.8 0.8 )
+		local.title = "RADIO DESTROYED"
+		if (local.defender)
+			local.detail = "Artillery offline"
+		else
+			local.detail = "Objective complete"
+	}
+	else if (level.radio_bomb_planted == 1)
+	{
+		local.color = ( 1.0 0.35 0.2 )
+		local.detail_color = ( 1.0 0.85 0.2 )
+		if (local.defender)
+		{
+			local.title = "RADIO: BOMB PLANTED"
+			local.detail = "Defuse required"
+		}
+		else
+		{
+			local.title = "BOMB: PLANTED"
+			local.detail = "Protect the radio"
+		}
+	}
+	else if (local.defender)
+	{
+		if (level.radio_aiming == 1)
+		{
+			local.color = ( 1.0 0.75 0.25 )
+			local.title = "RADIO: IN USE"
+			local.detail = "Selecting target"
+		}
+		else if (level.radio_cooldown > 0)
+		{
+			local.color = ( 1.0 0.75 0.25 )
+			local.title = "RADIO: COOLDOWN"
+			local.detail = level.radio_cooldown + "s remaining"
+		}
+		else
+		{
+			local.color = ( 0.35 1.0 0.35 )
+			local.title = "RADIO: READY"
+			if (waitthread player_near_radio local.player 160)
+				local.detail = "Press USE to aim artillery"
+			else
+				local.detail = "Use radio to call artillery"
+		}
+	}
+	else
+	{
+		local.color = ( 1.0 0.45 0.25 )
+		if (local.player.has_the_bomb != 1)
+		{
+			local.title = "BOMB: FIND EXPLOSIVES"
+			local.detail = "Destroy the radio"
+		}
+		else if (waitthread player_near_radio local.player 160)
+		{
+			local.title = "BOMB: AT RADIO"
+			local.detail = "Hold USE to plant"
+		}
+		else
+		{
+			local.title = "BOMB: CARRY TO RADIO"
+			local.detail = "Plant explosives"
+		}
+	}
+
+	// The colors depend on the title only.
+	if (local.player.radio_hud_title != local.title || level.time >= local.player.radio_hud_refresh)
+	{
+		local.player.radio_hud_refresh = level.time + 5
+		local.player.radio_hud_title = local.title
+		waitthread radio_hud_line local.player local.hud_base 330 local.title local.color
+		waitthread radio_hud_line local.player (local.hud_base + 1) 348 local.detail local.detail_color
+	}
+	else if (local.player.radio_hud_detail != local.detail)
+		ihuddraw_string local.player (local.hud_base + 1) local.detail
+	local.player.radio_hud_detail = local.detail
+end
+
+radio_hud_line local.player local.idx local.y local.text local.color:
+	ihuddraw_font local.player local.idx "default"
+	ihuddraw_align local.player local.idx "left" "top"
+	ihuddraw_rect local.player local.idx 30 local.y 0 0
+	ihuddraw_color local.player local.idx local.color[0] local.color[1] local.color[2]
+	ihuddraw_string local.player local.idx local.text
+	ihuddraw_alpha local.player local.idx 1.0
 end
 
 
@@ -651,6 +668,8 @@ end
 
 clear_radio_hud local.player local.hud_base:
 	if (local.player == NIL || local.player == NULL) end
+	if (local.player.radio_hud_title == NIL) end
+	local.player.radio_hud_title = NIL
 	ihuddraw_alpha local.player local.hud_base 0.0
 	ihuddraw_alpha local.player (local.hud_base + 1) 0.0
 end
