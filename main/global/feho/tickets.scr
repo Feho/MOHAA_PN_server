@@ -25,6 +25,7 @@ main:
     level.tickets_axis_respawn_stopped = 0
     level.tickets_blink_state = 0
     level.tickets_hud_gen = 0
+    level.tickets_hud_next_full = 0
 
     wait 2
     waitthread init_tickets
@@ -103,8 +104,8 @@ event_player_spawned:
     if (isBot self)
         end
 
-    // Global HUD already shows for everyone; one redraw ensures the just-spawned
-    // player sees current counts immediately (tickets_hud_loop also refreshes ~1s).
+    // One full redraw ensures the just-spawned player sees the HUD immediately.
+    level.tickets_hud_next_full = 0
     waitthread update_ticket_hud
     thread show_ticket_help self
 end
@@ -219,9 +220,10 @@ print_ticket_loss local.team local.amount local.message:
 end
 
 play_ticket_depleted_sound:
-    $player[0] loopsound bombtick
+    // On every player entity, so that everyone hears it.
+    $player loopsound bombtick
     wait 1
-    $player[0] stoploopsound
+    $player stoploopsound
 end
 
 show_ticket_help local.player:
@@ -278,19 +280,16 @@ check_ticket_winner:
         end
     }
 
-    local.allies_alive = waitthread count_alive_team "allies"
-    local.axis_alive = waitthread count_alive_team "axis"
-
-    if (level.tickets_allies <= 0 && local.allies_alive <= 0)
+    if (level.tickets_allies <= 0 && (waitthread count_alive_team "allies") <= 0)
         waitthread finish_round "axis"
-    else if (level.tickets_axis <= 0 && local.axis_alive <= 0)
+    else if (level.tickets_axis <= 0 && (waitthread count_alive_team "axis") <= 0)
         waitthread finish_round "allies"
 end
 
 update_clockside:
     // Keep level.clockside in sync with ticket state so the engine round-end
     // (driven by level.dmroundlimit) picks the right winner. "kills" tells the
-    // engine to pick the team with more live members at expiration.
+    // engine to pick the team with more kills at expiration.
     if (level.rush_active == 1)
     {
         level.clockside = level.rush_defenders
@@ -446,21 +445,30 @@ update_all_ticket_huds:
     waitthread update_ticket_hud
 end
 
+// Every huddraw is broadcast to all clients, so send an element only when it
+// changes, plus everything every 5s for clients that were still loading.
 update_ticket_hud:
     local.base = 240
     local.y = -78
 
-    // --- Backdrop panel at index 240 (lowest, draws behind the text indices 241-246)
-    // white.tga base lets huddraw_color tint each team's panel. Kept dark + desaturated
-    // (low luminance) so the bright team text (allies blue / axis red) stays readable on top.
-    // Indices 240/241 back the allies side, 242/243 the axis side.
-    waitthread global/feho/hud_lib.scr::draw_rect_color_global local.base "center" "bottom" -234 (local.y - 1) 40 20 ( 0.012 0.020 0.036 ) 0.6
-    waitthread global/feho/hud_lib.scr::draw_rect_color_global (local.base + 1) "center" "bottom" -104 (local.y + 4) 200 10 ( 0.012 0.020 0.036 ) 0.6
-    waitthread global/feho/hud_lib.scr::draw_rect_color_global (local.base + 2) "center" "bottom" 105 (local.y + 4) 200 10 ( 0.036 0.012 0.012 ) 0.6
-    waitthread global/feho/hud_lib.scr::draw_rect_color_global (local.base + 3) "center" "bottom" 235 (local.y - 1) 40 20 ( 0.036 0.012 0.012 ) 0.6
+    local.full = 0
+    if (level.time >= level.tickets_hud_next_full)
+    {
+        local.full = 1
+        level.tickets_hud_next_full = level.time + 5
+
+        // --- Backdrop panel at index 240 (lowest, draws behind the text indices 241-246)
+        // white.tga base lets huddraw_color tint each team's panel. Kept dark + desaturated
+        // (low luminance) so the bright team text (allies blue / axis red) stays readable on top.
+        // Indices 240/241 back the allies side, 242/243 the axis side.
+        waitthread global/feho/hud_lib.scr::draw_rect_color_global local.base "center" "bottom" -234 (local.y - 1) 40 20 ( 0.012 0.020 0.036 ) 0.6
+        waitthread global/feho/hud_lib.scr::draw_rect_color_global (local.base + 1) "center" "bottom" -104 (local.y + 4) 200 10 ( 0.012 0.020 0.036 ) 0.6
+        waitthread global/feho/hud_lib.scr::draw_rect_color_global (local.base + 2) "center" "bottom" 105 (local.y + 4) 200 10 ( 0.036 0.012 0.012 ) 0.6
+        waitthread global/feho/hud_lib.scr::draw_rect_color_global (local.base + 3) "center" "bottom" 235 (local.y - 1) 40 20 ( 0.036 0.012 0.012 ) 0.6
+    }
 
     local.allies_tickets = waitthread format_ticket_count level.tickets_allies
-    local.axis_tickets = level.tickets_axis
+    local.axis_tickets = "" + level.tickets_axis
     local.allies_critical = waitthread is_critical_tickets level.tickets_allies
     local.axis_critical = waitthread is_critical_tickets level.tickets_axis
 
@@ -475,27 +483,40 @@ update_ticket_hud:
         local.axis_critical = 0
     }
 
-    huddraw_align (local.base + 4) "center" "bottom"
-    huddraw_rect (local.base + 4) -249 (local.y - 1) 0 0
-    huddraw_font (local.base + 4) "courier-20"
-    waitthread set_ticket_color (local.base + 4) "allies" local.allies_critical
-    huddraw_string (local.base + 4) local.allies_tickets
-    huddraw_alpha (local.base + 4) 1.0
+    // A team needs a redraw when its count, its color or the size of its bar changes.
+    local.allies_state = local.allies_tickets + "/" + level.tickets_start + "/" + (local.allies_critical * level.tickets_blink_state)
+    local.axis_state = local.axis_tickets + "/" + level.tickets_start + "/" + (local.axis_critical * level.tickets_blink_state)
 
     // Bar fills (indices 245/246) draw on top of the backdrop tracks (241/242).
     // The dark team-tinted backdrop is the empty track; this bright rect is the fill.
     // Both deplete from the outer edge toward the center, matching the old #-bar.
-    waitthread draw_ticket_fill (local.base + 5) "allies" level.tickets_allies local.allies_critical
-    waitthread draw_ticket_fill (local.base + 6) "axis" level.tickets_axis local.axis_critical
+    if (local.full || local.allies_state != level.tickets_hud_allies)
+    {
+        level.tickets_hud_allies = local.allies_state
+        waitthread draw_ticket_count (local.base + 4) "allies" local.allies_tickets local.allies_critical -249 local.full
+        waitthread draw_ticket_fill (local.base + 5) "allies" level.tickets_allies local.allies_critical
+    }
+    if (local.full || local.axis_state != level.tickets_hud_axis)
+    {
+        level.tickets_hud_axis = local.axis_state
+        waitthread draw_ticket_count (local.base + 7) "axis" local.axis_tickets local.axis_critical 220 local.full
+        waitthread draw_ticket_fill (local.base + 6) "axis" level.tickets_axis local.axis_critical
+    }
 
-    huddraw_align (local.base + 7) "center" "bottom"
-    huddraw_rect (local.base + 7) 220 (local.y - 1) 0 0
-    huddraw_font (local.base + 7) "courier-20"
-    waitthread set_ticket_color (local.base + 7) "axis" local.axis_critical
-    huddraw_string (local.base + 7) local.axis_tickets
-    huddraw_alpha (local.base + 7) 1.0
+    waitthread update_last_stand_hud local.base local.y local.full
+end
 
-    waitthread update_last_stand_hud local.base local.y
+// Without local.full, leave the alpha to pulse_team_count, which may be running.
+draw_ticket_count local.idx local.team local.text local.is_critical local.x local.full:
+    if (local.full)
+    {
+        huddraw_align local.idx "center" "bottom"
+        huddraw_rect local.idx local.x -79 0 0
+        huddraw_font local.idx "courier-20"
+        huddraw_alpha local.idx 1.0
+    }
+    waitthread set_ticket_color local.idx local.team local.is_critical
+    huddraw_string local.idx local.text
 end
 
 format_ticket_count local.tickets:
@@ -586,8 +607,8 @@ set_ticket_color local.hud_id local.team local.is_critical:
         huddraw_color local.hud_id 1.00 0.38 0.28
 end
 
-update_last_stand_hud local.base local.y:
-    local.message = NIL
+update_last_stand_hud local.base local.y local.full:
+    local.message = ""
 
     if (level.tickets_allies <= 0 && level.tickets_axis <= 0)
     {
@@ -606,7 +627,11 @@ update_last_stand_hud local.base local.y:
         local.message = ("AXIS LAST STAND: " + local.axis_alive + " ALIVE")
     }
 
-    if (local.message == NIL)
+    if (!local.full && local.message == level.tickets_hud_message)
+        end
+    level.tickets_hud_message = local.message
+
+    if (local.message == "")
     {
         huddraw_alpha (local.base + 8) 0.0
         end
