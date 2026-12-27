@@ -23,7 +23,7 @@ just scrcheck-changed    # grammar-check only what you've edited
 just logs                # filtered server log (joins/leaves/chat/anticheat)
 just restart             # restart prod via systemd
 just status              # prod service status
-just test-server         # local test server on port 12204 (cheats + developer on)
+just test-server         # local test server on port 12205 (cheats + developer on)
 ```
 
 ### Checking scripts before a map load

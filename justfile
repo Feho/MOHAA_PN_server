@@ -121,9 +121,11 @@ console:
 journal:
     journalctl -u mohaa-server.service -f
 
-# start a local test server (cheats/developer on, port 12205)
+# start a local test server (cheats/developer on, port 12205). Stock paks and off-GameSpy cfg copy: see test-rush.
 test-server:
-    ./omohaaded +set com_target_game 0 +set dedicated 2 +set sv_maxclients 16 +set net_port 12205 +exec server.cfg +set thereisnomonkey 1 +set cheats 1 +set developer 1 +set fs_homedatapath /home/feho/.openmohaa2
+    @mkdir -p /home/feho/.openmohaa2/main
+    @sed -e 's/^seta sv_gamespy .*/seta sv_gamespy "0"/' main/server.cfg > /home/feho/.openmohaa2/main/test_server.cfg
+    ./omohaaded +set com_target_game 0 +set dedicated 2 +set sv_maxclients 16 +set net_port 12205 +set sv_gamespy 0 +exec test_server.cfg +set thereisnomonkey 1 +set cheats 1 +set developer 1 +set fs_basepath /home/feho/dev +set fs_homepath {{justfile_directory()}} +set fs_homedatapath /home/feho/.openmohaa2
 
 # local Rush test server (port 12205): `just test-rush m1l2b`, m5l3 by default. The stock paks are in /home/feho/dev/main. Its own cfg copy keeps it off GameSpy: "+set" loses to server.cfg.
 test-rush map="m5l3":
