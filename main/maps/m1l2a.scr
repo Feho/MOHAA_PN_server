@@ -40,7 +40,9 @@ tdmtype:
 	setcvar "g_gametypestring" "Team-Match"
 
 	waitthread tdm_spawns
-	waitthread set_da_stuff_up
+	// Not waitthread: a player in the way of a door would hold up the whole script,
+	// tickets included.
+	thread set_da_stuff_up
 
 	level waittill prespawn
 
@@ -86,7 +88,9 @@ ffatype:
 	setcvar "g_gametype" "1"
 	setcvar "g_gametypestring" "Free-For-All"
 	waitthread ffa_spawns
-	waitthread set_da_stuff_up
+	// Not waitthread: a player in the way of a door would hold up the whole script,
+	// tickets included.
+	thread set_da_stuff_up
 	
 	// load support gun sounds
 	waitthread global/support/support.scr::soundcache
