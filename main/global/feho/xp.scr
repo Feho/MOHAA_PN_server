@@ -90,9 +90,10 @@ event_player_damaged local.attacker local.damage local.inflictor local.position 
         end
     if (local.attacker == self)
         end
-    if (!(waitthread is_player_entity local.attacker))
-        end
+    // First, because most hits come from bots and the next test scans all players.
     if (isBot local.attacker)
+        end
+    if (!(waitthread is_player_entity local.attacker))
         end
     if (waitthread are_teammates local.attacker self)
         end
