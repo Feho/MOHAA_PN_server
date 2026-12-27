@@ -27,7 +27,15 @@ main:
 
     waitthread record_current_map local.current
 
-    local.next = waitthread choose_next_map local.current
+    // The round can end while players are still voting: honor the votes cast so far.
+    if (level.voting_active == 1)
+    {
+        level.voting_active = 0
+        local.next = waitthread global/feho/mapvote.scr::leading_option
+    }
+    else
+        local.next = waitthread choose_next_map local.current
+
     if (local.next != NIL && local.next != "")
     {
         setcvar "nextmap" local.next

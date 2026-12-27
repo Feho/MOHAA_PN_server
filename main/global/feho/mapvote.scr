@@ -96,6 +96,10 @@ start_map_vote:
         wait 0.1
         stuffsrv ("say [MAP VOTE] 2: " + level.vote_option2_display)
         wait 20
+
+        // The round ended first: maprotate.scr has already used the result.
+        if (level.voting_active != 1)
+            end
     }
 
     thread commit_vote
@@ -182,7 +186,8 @@ event_player_textMessage local.text local.is_team:
     if (!local.player)
         end
 
-    if (local.player.hasVoted == 1)
+    // Only a second vote gets this reply: voters must still be able to chat.
+    if (local.player.hasVoted == 1 && (local.text == "1" || local.text == "2"))
     {
         local.player iprint "You have already voted!"
         end
@@ -218,7 +223,17 @@ event_player_textMessage local.text local.is_team:
 
 end
 
+// The option in the lead. Option 1 wins a tie or a vote without ballots.
+leading_option:
+    if (level.vote_map2_tally > level.vote_map1_tally)
+        end level.vote_option2
+end level.vote_option1
+
 commit_vote:
+    // Close the vote before announcing, so the totals shown are the final ones.
+    level.voting_active = 0
+    local.winning_map = waitthread leading_option
+
     // Tally votes and announce results
     wait 0.1
     stuffsrv "say MAP VOTE RESULTS:"
@@ -226,26 +241,6 @@ commit_vote:
     stuffsrv ("say " + level.vote_option1_display + ": " + level.vote_map1_tally + " votes")
     wait 0.1
     stuffsrv ("say " + level.vote_option2_display + ": " + level.vote_map2_tally + " votes")
-    wait 0.1
-
-    local.winning_map = ""
-
-    if (level.vote_map1_tally > level.vote_map2_tally)
-    {
-        local.winning_map = level.vote_option1
-        //stuffsrv ("say WINNER: " + level.vote_option1)
-    }
-    else if (level.vote_map2_tally > level.vote_map1_tally)
-    {
-        local.winning_map = level.vote_option2
-        //stuffsrv ("say WINNER: " + level.vote_option2)
-    }
-    else
-    {
-        // Tie or no votes - use default (option 1)
-        local.winning_map = level.vote_option1
-    }
-
     wait 0.1
 
     // Set the nextmap cvar if we have a winner from voting
