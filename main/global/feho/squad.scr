@@ -399,14 +399,8 @@ handle_player_leaving_squad local.player:
 
     //println("Squad Mod: Player " + netname local.player + " is leaving squad " + local.squad_idx + " on team " + local.team_idx)
 
-    // Check if player was leader
-    if (level.squad_leaders[local.team_idx][local.squad_idx] == local.player)
-    {
-        // This player was the leader, promote new one before removing them from array
-        thread promote_new_squad_leader local.team_idx local.squad_idx
-    }
-
-    // Remove player from squad array
+    // Remove the player BEFORE promoting: on a team change they are still alive, so
+    // promoting first could hand the squad straight back to them.
     local.current_squad_array = level.squads[local.team_idx][local.squad_idx]
     if (local.current_squad_array != NIL)
     {
@@ -416,12 +410,14 @@ handle_player_leaving_squad local.player:
         if (local.new_squad_list == NIL || local.new_squad_list.size <= 0)
         {
             level.squads[local.team_idx][local.squad_idx] = NIL // Mark squad as empty
-            level.squad_leaders[local.team_idx][local.squad_idx] = NIL // No leader if squad is empty
             //println("Squad Mod: Squad " + local.squad_idx + " on team " + local.team_idx + " is now empty.")
         }
     }
 
     level.player_squad_info[local.player.entnum] = NIL
+
+    if (level.squad_leaders[local.team_idx][local.squad_idx] == local.player)
+        waitthread promote_new_squad_leader local.team_idx local.squad_idx
 end
 
 get_valid_spawn_pos_near_leader local.leader_entity:
@@ -489,6 +485,9 @@ can_spawn_here local.spawn_pos local.team:
 	{
 		local.other = $player[local.i]
 		if (!local.other) continue
+
+		// Players waiting to respawn read as alive with full health (see utils.scr::is_alive).
+		if (local.other.isSpectator) continue
 
 		if ( (vector_within local.spawn_pos local.other.origin 80) == 1)
 		{
@@ -613,18 +612,17 @@ event_player_spawned:
         wait randomfloat(0.5)
 
         // Wait for any existing lock on this leader to be released.
-        while (level.lock[local.squad_leader.entnum] == 1)
-        {
-            println("Squad Mod: Waiting for lock on squad leader " + netname local.squad_leader + " to be released.")
+        // The entnum is kept in a local: the leader may disconnect while we hold the lock.
+        local.leader_entnum = local.squad_leader.entnum
+        while (level.lock[local.leader_entnum] == 1)
             wait 0.1
-        }
 
-        level.lock[local.squad_leader.entnum] = 1 // Lock to prevent concurrent access from other squad members.
+        level.lock[local.leader_entnum] = 1 // Lock to prevent concurrent access from other squad members.
         local.spawn_pos = waitthread get_valid_spawn_pos_near_leader local.squad_leader
 
         // Anticheat honeypot: don't relocate a bot that is currently armed as bait —
         // it must stay at its hidden, unreachable origin (see anticheat.scr).
-        if (local.spawn_pos != NIL && !local.player.is_honeypot)
+        if (local.spawn_pos != NIL && local.player && local.player.isAlive && !local.player.is_honeypot)
         {
             //println("Squad Mod: Teleporting " + netname local.player + " near leader " + netname local.squad_leader + " to " + local.spawn_pos)
             local.player tele local.spawn_pos
@@ -636,7 +634,7 @@ event_player_spawned:
             //println("Squad Mod: No valid spawn position near leader for " + netname local.player + ". Spawning normally.")
         }
 
-        level.lock[local.squad_leader.entnum] = 0 // Unlock AFTER teleporting to prevent race conditions.
+        level.lock[local.leader_entnum] = 0 // Unlock AFTER teleporting to prevent race conditions.
     }
     else if (!local.squad_leader)
     {
@@ -646,7 +644,9 @@ event_player_spawned:
     // Preserve the current bot leader through the squad-respawn attempt. A human
     // takes over only afterward, so a returning human can use the bot's position
     // history before the takeover stops its tracking and replaces that history.
-    waitthread try_human_leader_takeover local.player local.squad_team_idx local.squad_idx
+    // The waits above also leave time to die, disconnect or change team.
+    if (local.player && local.player.isAlive && local.player.dmteam == local.player_team_name)
+        waitthread try_human_leader_takeover local.player local.squad_team_idx local.squad_idx
 
     while (local.player && local.player.isAlive)
     {
@@ -809,13 +809,25 @@ is_aiming_at_door local.player:
 end 0
 
 hold_position local.bot local.target:
+    // A newer order makes this thread obsolete: only the latest one may clear the flag.
+    if (local.bot.squad_hold_id == NIL)
+        local.bot.squad_hold_id = 0
+    local.bot.squad_hold_id++
+    local.hold_id = local.bot.squad_hold_id
 
-    local.bot bot_holdposition local.target level.squad_hold_duration level.squad_hold_radius
     local.bot.isHoldingPosition = 1
-    wait level.squad_hold_duration
-    if (local.bot)
-        local.bot.isHoldingPosition = 0
+    local.command = local.bot bot_holdposition local.target level.squad_hold_duration level.squad_hold_radius
+    local.status = waitthread global/feho/utils.scr::await_command local.bot local.command
 
+    if (!local.bot || local.bot.squad_hold_id != local.hold_id)
+        end
+
+    // The engine holds on arrival, and also where the bot stopped if the path failed.
+    if (local.status == "reached" || local.status == "failed")
+        wait level.squad_hold_duration
+
+    if (local.bot && local.bot.squad_hold_id == local.hold_id)
+        local.bot.isHoldingPosition = 0
 end
 
 // Traces from the player's eyes along their view to find the aimed-at point.
