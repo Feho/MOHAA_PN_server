@@ -409,23 +409,29 @@ call_artillery local.caller local.target:
 	local.caller playsound radio_valid_target1
 	thread global/feho/notify.scr::show "Artillery support called!" "warning" 2.5
 
-	local.height = NIL
+	// Drop every shell from the observer plane. From the top of the map, a second
+	// sky brush can catch the shell above the playable area.
+	local.height = level.observer_start[2]
 	if (local.target == NIL)
 		wait 8
 	else
-	{
-		local.height = level.observer_start[2]
 		wait 3
-	}
 
 	for (local.i = 1; local.i <= 2; local.i++)
 	{
-		// Human calls keep the same coordinates for both volleys.
+		// Human calls keep the same coordinates for both volleys. Bot calls take a
+		// new target each time, or the previous one when no enemy is on the field.
 		local.target_origin = local.target
 		if (local.target == NIL)
-			local.target_origin = waitthread get_enemy_target_origin
+		{
+			local.enemy_origin = waitthread get_enemy_target_origin
+			if (local.enemy_origin != NIL)
+				local.last_origin = local.enemy_origin
+			local.target_origin = local.last_origin
+		}
 		//println ("[radio_mod]: Artillery called by " + netname local.caller + " targeting " + local.target_origin)
 		wait 2
+		if (local.target_origin == NIL) continue
 
 		waitthread artillery_volley local.target_origin local.caller local.height
 	}
@@ -439,6 +445,8 @@ cooldown_tick:
 	}
 end
 
+// Origin of a random enemy on the field, NIL if there is none.
+// isalive is also true for players who spectate while they wait to respawn.
 get_enemy_target_origin:
 	local.enemy_team = level.radio_enemy_team
 	local.count = 0
@@ -448,7 +456,7 @@ get_enemy_target_origin:
 	{
 		local.p = $player[local.i]
 		if (local.p == NIL || local.p == NULL) continue
-		if (!isalive local.p) continue
+		if (!isalive local.p || local.p.isSpectator) continue
 		if (local.p.dmteam != local.enemy_team) continue
 		if (!isBot local.p)
 		{
@@ -466,7 +474,7 @@ get_enemy_target_origin:
 	{
 		local.p = $player[local.i]
 		if (local.p == NIL || local.p == NULL) continue
-		if (!isalive local.p) continue
+		if (!isalive local.p || local.p.isSpectator) continue
 		if (local.p.dmteam != local.enemy_team) continue
 		local.count++
 		local.candidates[local.count] = local.p.origin
@@ -475,8 +483,7 @@ get_enemy_target_origin:
 	if (local.count > 0)
 		end local.candidates[randomint(local.count) + 1]
 
-	end ( 0 0 0 )
-end
+end NIL
 
 
 // -------------------------------------------------------
@@ -582,6 +589,8 @@ radio_hud_loop:
 			{
 				if (level.radio_aiming == 1)
 				{
+					ihuddraw_color local.player local.hud_base 1.0 0.75 0.25
+					ihuddraw_color local.player (local.hud_base + 1) 0.9 0.9 0.9
 					ihuddraw_string local.player local.hud_base "RADIO: IN USE"
 					ihuddraw_string local.player (local.hud_base + 1) "Selecting target"
 				}

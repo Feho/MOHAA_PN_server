@@ -157,11 +157,13 @@ check_carrier:
 end
 
 // During the countdown, a spectator of the action must not prevent a defuse.
+// isalive is also true for players who spectate while they wait to respawn: they
+// follow a teammate, so they must not count as present, nor receive an order.
 human_near local.team local.pos local.radius local.using:
     for (local.i = 1; local.i <= $player.size; local.i++)
     {
         local.p = $player[local.i]
-        if (local.p && !isBot local.p && local.p.dmteam == local.team && isalive local.p && vector_within local.p.origin local.pos local.radius)
+        if (local.p && !isBot local.p && local.p.dmteam == local.team && isalive local.p && !local.p.isSpectator && vector_within local.p.origin local.pos local.radius)
         {
             if (local.using != 1 || local.p.useheld == 1) end 1
         }
@@ -174,7 +176,7 @@ choose local.team local.pos local.current local.exclude:
     for (local.i = 1; local.i <= $player.size; local.i++)
     {
         local.p = $player[local.i]
-        if (!local.p || local.p == local.exclude || !isBot local.p || local.p.dmteam != local.team || !isalive local.p || local.p.isHoldingPosition == 1)
+        if (!local.p || local.p == local.exclude || !isBot local.p || local.p.dmteam != local.team || !isalive local.p || local.p.isSpectator || local.p.isHoldingPosition == 1)
             continue
         // Periodically let a nearer teammate take over a stalled approach.
         if (local.p == local.current && level.time < local.p.radio_reselect) end local.p
