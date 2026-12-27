@@ -150,7 +150,12 @@ self.trigger_name waittill trigger
 	//		locprint level.subtitleX level.subtitleY ("defuse "+local.counter)
 
 		wait .1
-		if (self.live != 1) end
+		if (self.live != 1)
+		{
+			// The bomb went off: stop the stopwatch of the defuser.
+			if (local.player) local.player stopwatch 0
+			end
+		}
 		// A bot may already be holding USE when a defender uses the radio.
 		// Start the human's own stopwatch without inheriting the bot's progress.
 		if (self.radio_objective == 1 && isBot local.player && level.radio_human_use)
