@@ -6,7 +6,8 @@
 // the immediately preceding top three remain visible throughout the next week.
 // The associative table is keyed by netname because entity references cannot
 // be persisted by the session serializer. Renames therefore create a new row
-// and duplicate names intentionally share one row.
+// and duplicate names intentionally share one row. Bots never get a row, but a
+// human may have the same name as a bot, so never delete a row by bot name.
 
 main:
 
@@ -22,7 +23,6 @@ main:
     waitthread restore_leaderboard_once
     waitthread reset_if_new_week
     waitthread normalize_rows
-    waitthread purge_connected_bot_rows
 
     // The script is loaded once per map, so this is the map-change pruning
     // point. Keep more history than the HUD displays, but bound the serialized
@@ -76,14 +76,7 @@ event_player_teamchanged local.old_team local.new_team:
         end
 
     if (isBot self)
-    {
-        if (session.leaderboard != NIL)
-        {
-            local.name = netname self
-            session.leaderboard[local.name] = NIL
-        }
         end
-    }
 
     if (!(waitthread is_enabled))
     {
@@ -334,22 +327,19 @@ refresh_loop:
 end
 
 
+// Sorting the table costs several milliseconds with 100 rows, so do it only when
+// a player is due to see the panel.
 refresh_all:
 
     waitthread reset_if_new_week
-    waitthread purge_connected_bot_rows
 
     local.enabled = waitthread is_enabled
-    local.names = NIL
-
-    if (local.enabled)
-        local.names = waitthread sorted_names
-
-    local.has_current = (local.names != NIL && local.names.size > 0)
-    local.empty = (!local.has_current && !(waitthread has_last_week_results))
     local.preview = 0
-    if (local.enabled && local.has_current)
+    if (local.enabled)
         local.preview = waitthread in_preview_window
+
+    local.sorted = 0
+    local.names = NIL
 
     for (local.i = 1; local.i <= $player.size; local.i++)
     {
@@ -361,33 +351,22 @@ refresh_all:
         // waiting for sv_team_spawn_interval and would flash the panel on death.
         local.is_spectator = (local.player.dmteam == "spectator")
 
-        if (!local.enabled || local.empty || (!local.is_spectator && !local.preview))
+        if (!local.enabled || (!local.is_spectator && !local.preview))
         {
             waitthread hide_player local.player
             continue
         }
 
-        // Spectators keep the full panel; playing players get the short preview
-        // during the closing seconds of a timed round.
-        waitthread draw_player local.player local.names local.is_spectator
-    }
-
-end
-
-
-purge_connected_bot_rows:
-
-    if (session.leaderboard == NIL)
-        end
-
-    for (local.i = 1; local.i <= $player.size; local.i++)
-    {
-        local.player = $player[local.i]
-        if (local.player != NIL && local.player != NULL && isBot local.player)
+        if (!local.sorted)
         {
-            local.name = netname local.player
-            session.leaderboard[local.name] = NIL
+            local.names = waitthread sorted_names
+            local.sorted = 1
         }
+
+        // Spectators keep the full panel; playing players get the short preview
+        // during the closing seconds of a timed round. With nothing to show,
+        // draw_player hides the panel.
+        waitthread draw_player local.player local.names local.is_spectator
     }
 
 end
@@ -440,6 +419,8 @@ draw_player local.player local.names local.full:
         waitthread hide_player local.player
         end
     }
+
+    local.player.leaderboard_visible = 1
 
     local.alpha = 0.72
     if (!local.full)
@@ -602,6 +583,9 @@ hide_player local.player:
 
     if (local.player == NIL || local.player == NULL)
         end
+    if (local.player.leaderboard_visible != 1)
+        end
+    local.player.leaderboard_visible = 0
 
     for (local.idx = 165; local.idx <= 186; local.idx++)
         waitthread global/feho/hud_lib.scr::hide local.player local.idx
