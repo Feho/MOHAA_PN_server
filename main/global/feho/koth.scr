@@ -269,12 +269,13 @@ end
 
 /*
 koth_bot_is_busy <bot> — 1 while the bot holds a position for its squad leader, or
-is the one sent to use, defuse or destroy the radio. A scripted move would override both.
+has a radio job: use, defuse or destroy it, guard the defuse, escort the bomb.
+A scripted move would override both.
 */
 koth_bot_is_busy local.bot:
     if (local.bot.isHoldingPosition == 1)
         end 1
-    if (level.radio_active == 1 && (local.bot == level.radio_operator || local.bot == level.radio_runner))
+    if (level.radio_active == 1 && (local.bot == level.radio_operator || local.bot == level.radio_runner || local.bot == level.radio_guard || local.bot == level.radio_escort))
         end 1
 end 0
 

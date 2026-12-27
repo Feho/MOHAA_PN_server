@@ -13,6 +13,8 @@ main local.obj local.forward:
     local.trail = level.radio_origin
     level.radio_operator = NIL
     level.radio_runner = NIL
+    level.radio_guard = NIL
+    level.radio_escort = NIL
     // Give humans the first opportunity after deployment.
     level.radio_bot_next_call = level.time + 30
     level.radio_bot_call_until = 0
@@ -128,6 +130,11 @@ main local.obj local.forward:
                 }
             }
         }
+        // KOTH reads these to leave the bots on a radio job alone.
+        level.radio_guard = local.guard
+        level.radio_escort = NIL
+        if (local.leader)
+            level.radio_escort = local.escort
         wait 0.5
     }
     if (level.radio_operator) level bot_setobjective level.radio_operator clear
