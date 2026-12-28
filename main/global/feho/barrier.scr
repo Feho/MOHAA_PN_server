@@ -1,0 +1,47 @@
+// Visible barriers: an invisible wall does the blocking, props show the players why.
+//
+//   waitthread global/feho/barrier.scr::wall ( 0 0 0 ) ( -1 -110 0 ) ( 1 110 100 )
+//   waitthread global/feho/barrier.scr::prop "static/barbwire_two_post.tik" ( 0 0 0 ) ( 0 90 0 ) 1.0
+//   waitthread global/feho/barrier.scr::hint ( 0 0 0 ) ( -10 -40 0 ) ( 10 40 100 ) "Area closed"
+//
+// Bots: the engine rescans solid entities every frame, so a wall can be spawned mid-game.
+// It only closes the navmesh when its horizontal half-diagonal is at least 100 units, and
+// only on polygons up to 3/4 of its horizontal diagonal. To close a narrow passage, make
+// the wall wider than the passage and let its ends run inside the masonry.
+
+main:
+end
+
+
+// Axis-aligned invisible solid box.
+wall local.origin local.mins local.maxs:
+
+	local.wall = spawn script_object
+	local.wall.origin = local.origin
+	local.wall setsize local.mins local.maxs
+	local.wall solid
+	local.wall nodamage
+end local.wall
+
+
+// Purely visual, the wall does the collision.
+prop local.model local.origin local.angles local.scale:
+
+	local.prop = spawn script_model
+	local.prop model local.model
+	local.prop.origin = local.origin
+	local.prop.angles = local.angles
+	local.prop.scale = local.scale
+	local.prop notsolid
+	local.prop nodamage
+end local.prop
+
+
+// Message for players who touch the box. Make it stick out of the wall, on the players' side.
+hint local.origin local.mins local.maxs local.message:
+
+	local.trig = spawn trigger_multiple "wait" "3"
+	local.trig.origin = local.origin
+	local.trig setsize local.mins local.maxs
+	local.trig message local.message
+end local.trig

@@ -362,17 +362,17 @@ Stage_Timer:
 	// Initiate Stage 2
 	
 	// Stop Allies going to stage 1
-	spawn script_object "targetname" "blocker1"
-	$blocker1.origin = ( 1463 2528 450 )
-	$blocker1 setsize ( -1 -50 -10 ) ( 1 50 100 )
-	$blocker1 solid
-	$blocker1 nodamage
-	
-	spawn script_object "targetname" "blocker2"
-	$blocker2.origin = ( 1544 1632 500 )
-	$blocker2 setsize ( -30 -30 -10 ) ( 30 30 100 )
-	$blocker2 solid
-	$blocker2 nodamage
+	// Doorway: the wall is wider than the door, or the bots would not see it (see barrier.scr).
+	// Its ends are hidden inside the facade (outer face at x = 1472).
+	waitthread global/feho/barrier.scr::wall ( 1470 2557 440 ) ( -1 -110 0 ) ( 1 110 110 )
+	waitthread global/feho/barrier.scr::prop "static/barbwire_two_post.tik" ( 1494 2557 449 ) ( 0 0 0 ) 0.7
+	waitthread global/feho/barrier.scr::hint ( 1470 2557 440 ) ( -1 -40 0 ) ( 10 40 110 ) "Area closed - Stage 2"
+
+	// Gate: a stack of crates in place of the ones that let players climb over it
+	waitthread global/feho/barrier.scr::wall ( 1544 1632 490 ) ( -38 -30 0 ) ( 38 30 110 )
+	waitthread global/feho/barrier.scr::prop "static/indycrate.tik" ( 1544 1632 500 ) ( 0 90 0 ) 1.0
+	waitthread global/feho/barrier.scr::prop "static/indycrate.tik" ( 1544 1632 547 ) ( 0 90 0 ) 1.0
+	waitthread global/feho/barrier.scr::hint ( 1544 1632 490 ) ( -46 -30 0 ) ( 46 38 110 ) "Area closed - Stage 2"
 
 	$caisse1 remove
 	$caisse2 remove
