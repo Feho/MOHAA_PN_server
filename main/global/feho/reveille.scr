@@ -1,8 +1,10 @@
 /*
 Reveille promotion (https://mohcentral.github.io/reveille)
 
-- Each human sees a short HUD panel on spawn, at most once per hour of server
-  uptime (keyed by cl_guid, falling back to netname), so regulars aren't spammed.
+- A human who has played for a while sees a short HUD panel when they die: they
+  are waiting to respawn, and know the server well enough to want to come back.
+  At most once per day of server uptime (keyed by cl_guid, falling back to
+  netname).
 - "!reveille" in chat replies privately with the full URL.
 */
 
@@ -12,26 +14,44 @@ main:
 
     level.reveille_initialized = 1
 
-    level.reveille_cooldown = 3600
+    level.reveille_cooldown = 86400
+    level.reveille_min_play = 600
 
     if (session.reveille_seen == NIL)
         session.reveille_seen[""] = 0
+    if (session.reveille_played == NIL)
+        session.reveille_played[""] = 0
     if (session.reveille_clock == NIL)
         session.reveille_clock = 0
 
-    event_subscribe "player_spawned" event_player_spawned
+    event_subscribe "player_killed" event_player_killed
     event_subscribe "player_textMessage" event_player_textMessage
 
     thread tick_clock
 end
 
 // level.time resets every map, so keep our own process-lifetime clock for the
-// cooldown. It loses a few seconds per map change, which is fine at this scale.
+// cooldown and the time played. It loses a few seconds per map change, which is
+// fine at this scale.
 tick_clock:
     while (1)
     {
         wait 10
         session.reveille_clock += 10
+
+        for (local.i = 1; local.i <= $player.size; local.i++)
+        {
+            local.player = $player[local.i]
+            if (!local.player || isBot local.player)
+                continue
+            if (local.player.dmteam == "spectator")
+                continue
+
+            local.key = waitthread player_key local.player
+            if (session.reveille_played[local.key] == NIL)
+                session.reveille_played[local.key] = 0
+            session.reveille_played[local.key] += 10
+        }
     }
 end
 
@@ -41,37 +61,32 @@ player_key local.player:
         local.key = "name:" + local.player.netname
 end local.key
 
-event_player_spawned:
+event_player_killed local.attacker local.damage local.inflictor local.position local.direction local.normal local.knockback local.damageflags local.meansofdeath local.location:
     local.player = self
 
     if (!local.player || isBot local.player)
         end
 
     local.key = waitthread player_key local.player
+    local.played = session.reveille_played[local.key]
+    if (local.played == NIL || local.played < level.reveille_min_play)
+        end
+
     local.last = session.reveille_seen[local.key]
     if (local.last != NIL && local.last > 0 && session.reveille_clock - local.last < level.reveille_cooldown)
         end
 
-    // +1 so a player first seen at clock 0 isn't treated as never seen
-    session.reveille_seen[local.key] = session.reveille_clock + 1
+    session.reveille_seen[local.key] = session.reveille_clock
 
-    // Let the tips message from messages.scr go first
-    wait 8
-
-    // Don't compete with the scene tour text, then leave a moment to breathe
-    if (local.player && local.player.scene_tour_active == 1)
-    {
-        while (local.player && local.player.scene_tour_active == 1)
-            wait 0.5
-        wait 2
-    }
+    // Let the player see how they died first
+    wait 1
 
     if (!local.player)
         end
 
-    local.lines[1] = "Tired of empty servers? Reveille alerts you when they fill"
-    local.lines[2] = "Find your friends, auto-download custom maps. Free."
-    local.lines[3] = "Google 'Reveille MOHAA', or type !reveille for the link"
+    local.lines[1] = "Enjoying this server? Get an alert when it fills up"
+    local.lines[2] = "Reveille: free MOHAA server browser for Windows"
+    local.lines[3] = "mohcentral.github.io/reveille"
 
     // Dark panel on the left, below the squad/HVT HUDs. Indices 200-203 are unused elsewhere.
     local.bg = ( 0.05 0.05 0.05 )
@@ -91,7 +106,7 @@ event_player_spawned:
         ihuddraw_alpha local.player local.idx 1.0
     }
 
-    wait 20
+    wait 10
 
     if (!local.player)
         end
