@@ -70,6 +70,9 @@ main:
 	// start tickets mode
 	exec global/feho/tickets.scr
 
+	// Camera move shown to newcomers (off unless scene_tour is set)
+	exec global/feho/scene_tour.scr
+
 	// Tanks & Jeeps Base Assault
 	// if (level.already_started != 1)
 	// {

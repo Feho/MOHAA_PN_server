@@ -1,0 +1,9 @@
+// Scene tour preset for mohdm3: the village square and its streets, seen from the rooftops.
+// The path stays clear of the oak at ( 3908 -4316 ), whose leaves have no collision.
+// startscenecamera also refuses a path blocked by a wall.
+
+level.scene_start  = ( 4020 -3870 596 )
+level.scene_end    = ( 3860 -4030 596 )
+level.scene_angles = ( 10.4 136.6 0 )
+
+end 1
