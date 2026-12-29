@@ -8,8 +8,8 @@ and ends the scene; Use only skips it.
 scene_tour cvar: 0 or unset = off, 1 = each player once per server uptime,
 2 = at every connection and map change (for testing).
 
-The camera path is per-map, in scene_presets/<mapname>.scr. A map without a
-preset has no tour. startscenecamera only exists in our OpenMoHAA build.
+Exec'd by each map that has a camera path in scene_presets/<mapname>.scr.
+startscenecamera only exists in our OpenMoHAA build.
 */
 
 main:
