@@ -104,6 +104,7 @@ level.rush_def[6]["cover2"] = ( -180 -260 392 )
 level.rush_def[6]["radius"] = 400
 level.rush_def[6]["damage"] = 200
 level.rush_def[6]["wreck"] = "rush_flak"
+level.rush_def[6]["destroyed_hook"] = global/feho/rush_presets/m5l3.scr::flak_destroyed
 
 end 1
 
@@ -156,6 +157,14 @@ spawn_flak:
     local.shield solid
     local.shield setsize ( -66 -17 0 ) ( 66 17 107 )
     local.shield hide
+end
+
+// For show only: the gun's collision is gone, as before.
+flak_destroyed:
+    local.burnt = spawn script_model model "models/statweapons/flak88_d.tik" origin ( -292 -156 392 )
+    local.burnt.angles = ( 0 90 0 )
+    local.burnt notsolid
+    local.burnt anim idle
 end
 
 toggle local.prefix local.first local.last local.on:
@@ -253,6 +262,8 @@ take_south_bank:
     thread global/feho/rush_ending.scr::blast ( -292 -156 420 ) 1.5
     wait 0.6
     thread global/feho/rush_ending.scr::blast ( -940 -30 400 ) 1.5
+    thread global/feho/rush_ending.scr::blast ( -760 -220 420 ) 1.2
+    thread wreck_tiger
     earthquake 1.5 10 0 1
     wait 0.6
     // the house left of the road, then the large one on its right
@@ -264,9 +275,25 @@ take_south_bank:
     thread global/feho/rush_ending.scr::fire ( -292 -156 420 ) 1.5
     wait 1
 
-    // They need two seconds to come into view, when the smoke has thinned out.
-    thread global/feho/rush_ending.scr::fly_by ( -500 4400 1150 ) ( -500 -4400 1050 ) 2200
-    thread global/feho/rush_ending.scr::fly_by ( -150 4800 1190 ) ( -150 -4000 1090 ) 2200
-    thread global/feho/rush_ending.scr::fly_by ( -850 4800 1190 ) ( -850 -4000 1090 ) 2200
+    // Across the view, from the left, and climbing: straight ahead they would seem to
+    // dive into the houses.
+    thread global/feho/rush_ending.scr::fly_by ( 1020 640 1023 ) ( -3650 -2600 1670 ) 2200
+    thread global/feho/rush_ending.scr::fly_by ( 1550 580 1050 ) ( -3120 -2660 1700 ) 2200
+    thread global/feho/rush_ending.scr::fly_by ( 1150 1150 930 ) ( -3520 -2090 1580 ) 2200
     wait 3
+end
+
+// The Tiger between the detonator and the Flak, behind the fireball.
+wreck_tiger:
+    wait 0.15
+    if (!$tigger2)
+        end
+    // Without its tracks, it would seem to float.
+    local.origin = $tigger2.origin - ( 0 0 11 )
+    local.angles = $tigger2.angles
+    $tigger2 remove
+    local.burnt = spawn script_model model "models/vehicles/tigertank_d.tik" origin local.origin
+    local.burnt.angles = local.angles
+    local.burnt notsolid
+    local.burnt anim idle
 end
