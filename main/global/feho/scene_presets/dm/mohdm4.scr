@@ -1,0 +1,8 @@
+// Scene tour preset for mohdm4: the street and the bridge, seen from above.
+// The path must be clear of walls: startscenecamera refuses a blocked one.
+
+level.scene_start  = ( 258 2017 791 )
+level.scene_end    = ( 18 1997 791 )
+level.scene_angles = ( 9.5 274.9 0 )
+
+end 1

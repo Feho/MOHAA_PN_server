@@ -351,7 +351,8 @@ refresh_all:
         // waiting for sv_team_spawn_interval and would flash the panel on death.
         local.is_spectator = (local.player.dmteam == "spectator")
 
-        if (!local.enabled || (!local.is_spectator && !local.preview))
+        // scene_tour.scr needs the screen for a few seconds after connecting
+        if (!local.enabled || local.player.scene_tour_active == 1 || (!local.is_spectator && !local.preview))
         {
             waitthread hide_player local.player
             continue
