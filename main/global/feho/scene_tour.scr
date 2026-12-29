@@ -7,11 +7,19 @@ Use only skips it. Players who never joined a team also get the ticket rule,
 the others only a reminder of the key to press. In Rush the view and the text
 follow the current sector, and "joined once" means once in Rush.
 
-scene_tour cvar: 1 = on, 0 or unset = off.
+Now and then, dead players waiting for the next team spawn see one of the views
+too, without any text. The respawn ends it. Fire asks for the respawn as usual,
+Use skips the view.
+
+Cvars, 0 or unset = off:
+  scene_tour   1 = on connection
+  scene_death  seconds between two views for the same dead player
 
 A map change keeps the team of a player, so only spectators see the tour again.
 
-Exec'd by each map that has a camera path in scene_presets/<mapname>.scr.
+Exec'd by each map that has camera paths in scene_presets/<mapname>.scr:
+level.scene_view[1..level.scene_view_count] with "start", "end", "angles" and, for
+Rush, "sector".
 startscenecamera only exists in our OpenMoHAA build.
 */
 
@@ -21,7 +29,8 @@ main:
 
     level.scene_tour_initialized = 1
 
-    if (int(getcvar "scene_tour") <= 0)
+    level.scene_death_interval = int(getcvar "scene_death")
+    if (int(getcvar "scene_tour") <= 0 && level.scene_death_interval <= 0)
         end
 
     local.preset = waitexec ("global/feho/scene_presets/" + getcvar("mapname") + ".scr")
@@ -30,13 +39,76 @@ main:
 
     level.scene_seconds = 9
 
+    // A view shown while dead must last at least this long to be worth it
+    level.scene_death_min = 5
+
     if (session.scene_seen == NIL)
         session.scene_seen[""] = 0
 
-    event_subscribe "player_connected" event_player_connected
-    event_subscribe "player_spawned" event_player_spawned
+    if (int(getcvar "scene_tour") > 0)
+    {
+        event_subscribe "player_connected" event_player_connected
+        event_subscribe "player_spawned" event_player_spawned
+    }
+    if (level.scene_death_interval > 0)
+        event_subscribe "player_killed" event_player_killed
 
     println "[scene_tour] ready"
+end
+
+// First usable view after number local.after, in a circle.
+next_view local.after:
+    for (local.i = 1; local.i <= level.scene_view_count; local.i++)
+    {
+        local.n = (local.after + local.i - 1) % level.scene_view_count + 1
+        if (level.rush_active != 1 || level.scene_view[local.n]["sector"] == NIL || level.scene_view[local.n]["sector"] == level.rush_sector)
+            end local.n
+    }
+end 1
+
+// The camera always moves at the same speed: a shorter scene covers less ground.
+start_view local.player local.n local.seconds:
+    local.start = level.scene_view[local.n]["start"]
+    local.finish = local.start + (level.scene_view[local.n]["end"] - local.start) * (1.0 * local.seconds / level.scene_seconds)
+    local.player startscenecamera local.start local.finish level.scene_view[local.n]["angles"] local.seconds
+end local.player.scenecameraactive
+
+event_player_killed local.attacker local.damage local.inflictor local.position local.direction local.normal local.knockback local.damageflags local.meansofdeath local.location:
+    local.player = self
+    if (!local.player || isBot local.player)
+        end
+
+    if (local.player.scene_death_at != NIL && level.time - local.player.scene_death_at < level.scene_death_interval)
+        end
+
+    // Let the player see how they died first. The engine leaves the body after one to
+    // three seconds, for a teammate: start by then, or their view would flash by.
+    local.died_at = level.time
+    while (local.player && local.player.isSpectator != 1 && level.time - local.died_at < 1.5)
+        waitframe
+
+    if (!local.player || (isalive local.player && local.player.isSpectator != 1))
+        end
+
+    local.seconds = local.player.spawntimeleft
+    if (local.seconds < level.scene_death_min)
+        end
+
+    // More useful to see the fight around a live bomb. The Reveille panel wants
+    // the player to read, not to look elsewhere.
+    if (level.bombs_planted > 0 || local.player.reveille_shown == 1)
+        end
+
+    if (local.player.scene_death_view == NIL)
+        local.player.scene_death_view = randomint(level.scene_view_count)
+    local.player.scene_death_view = waitthread next_view local.player.scene_death_view
+
+    local.ok = waitthread start_view local.player local.player.scene_death_view local.seconds
+    if (local.ok != 1)
+        end
+
+    local.player.scene_death_at = level.time
+    println ("[scene_tour] death view=" + local.player.scene_death_view + " player=" + local.player.entnum + " seconds=" + local.seconds)
 end
 
 event_player_connected:
@@ -51,18 +123,9 @@ event_player_connected:
     if (local.player.dmteam != "spectator")
         end
 
-    local.start = level.scene_start
-    local.finish = level.scene_end
-    local.angles = level.scene_angles
-    if (level.rush_active == 1 && level.scene_sector != NIL && level.scene_sector[level.rush_sector] != NIL)
-    {
-        local.start = level.scene_sector[level.rush_sector]["start"]
-        local.finish = level.scene_sector[level.rush_sector]["end"]
-        local.angles = level.scene_sector[level.rush_sector]["angles"]
-    }
-
-    local.player startscenecamera local.start local.finish local.angles level.scene_seconds
-    if (local.player.scenecameraactive != 1)
+    local.view = waitthread next_view 0
+    local.ok = waitthread start_view local.player local.view level.scene_seconds
+    if (local.ok != 1)
     {
         println ("[scene_tour] could not start for player " + local.player.entnum)
         end

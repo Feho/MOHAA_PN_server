@@ -1,24 +1,50 @@
-// Scene tour preset for m5l3: one view per Rush sector, the bridge otherwise.
+// Scene tour preset for m5l3. In Rush, only the views of the current sector are used.
+// Players who connect see the first of them.
 // The path must be clear of walls: startscenecamera refuses a blocked one.
+
+level.scene_view_count = 7
+
+// The bridge, between the tower (left) and the house (right)
+level.scene_view[1]["start"]  = ( 149 2577 1340 )
+level.scene_view[1]["end"]    = ( -73 2668 1340 )
+level.scene_view[1]["angles"] = ( 32 247.9 0 )
+level.scene_view[1]["sector"] = 2
 
 // Over the King Tiger, down the street to the bridge. The depot is under a roof
 // and too far away to share the view.
-level.scene_sector[1]["start"]  = ( 64 3925 710 )
-level.scene_sector[1]["end"]    = ( -148 4038 710 )
-level.scene_sector[1]["angles"] = ( 23.7 242 0 )
+level.scene_view[2]["start"]  = ( 64 3925 710 )
+level.scene_view[2]["end"]    = ( -148 4038 710 )
+level.scene_view[2]["angles"] = ( 23.7 242 0 )
+level.scene_view[2]["sector"] = 1
 
-// The bridge, between the tower (left) and the house (right)
-level.scene_sector[2]["start"]  = ( 149 2577 1340 )
-level.scene_sector[2]["end"]    = ( -73 2668 1340 )
-level.scene_sector[2]["angles"] = ( 32 247.9 0 )
+// The street to the bridge, over the roofs
+level.scene_view[3]["start"]  = ( -229 3505 1056 )
+level.scene_view[3]["end"]    = ( -454 3588 1056 )
+level.scene_view[3]["angles"] = ( 5.1 249.9 0 )
+level.scene_view[3]["sector"] = 1
+
+// The King Tiger, from the west
+level.scene_view[4]["start"]  = ( -787 3812 631 )
+level.scene_view[4]["end"]    = ( -712 3584 631 )
+level.scene_view[4]["angles"] = ( 18.1 18.3 0 )
+level.scene_view[4]["sector"] = 1
+
+// The tower and the north bank, from the south bank
+level.scene_view[5]["start"]  = ( -632 -542 475 )
+level.scene_view[5]["end"]    = ( -420 -654 475 )
+level.scene_view[5]["angles"] = ( 0.5 62.1 0 )
+level.scene_view[5]["sector"] = 2
 
 // The Flak and the south bank, seen from the bridge
-level.scene_sector[3]["start"]  = ( -268 744 610 )
-level.scene_sector[3]["end"]    = ( -500 805 610 )
-level.scene_sector[3]["angles"] = ( 5.1 255.4 0 )
+level.scene_view[6]["start"]  = ( -268 744 610 )
+level.scene_view[6]["end"]    = ( -500 805 610 )
+level.scene_view[6]["angles"] = ( 5.1 255.4 0 )
+level.scene_view[6]["sector"] = 3
 
-level.scene_start  = level.scene_sector[2]["start"]
-level.scene_end    = level.scene_sector[2]["end"]
-level.scene_angles = level.scene_sector[2]["angles"]
+// The Flak, from the detonator
+level.scene_view[7]["start"]  = ( -1109 -319 513 )
+level.scene_view[7]["end"]    = ( -929 -479 513 )
+level.scene_view[7]["angles"] = ( 4.1 48.3 0 )
+level.scene_view[7]["sector"] = 3
 
 end 1

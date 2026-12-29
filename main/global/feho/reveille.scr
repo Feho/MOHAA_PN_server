@@ -77,6 +77,7 @@ event_player_killed local.attacker local.damage local.inflictor local.position l
         end
 
     session.reveille_seen[local.key] = session.reveille_clock
+    local.player.reveille_shown = 1
 
     // Let the player see how they died first
     wait 1
@@ -111,6 +112,7 @@ event_player_killed local.attacker local.damage local.inflictor local.position l
     if (!local.player)
         end
 
+    local.player.reveille_shown = 0
     for (local.idx = 200; local.idx <= 203; local.idx++)
         ihuddraw_alpha local.player local.idx 0.0
 end

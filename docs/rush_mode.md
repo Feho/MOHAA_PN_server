@@ -110,9 +110,10 @@ is often a bot on the wrong side of it: keep `stand` away from such walls.
 
 ## Scene tour
 
-`scene_tour.scr` shows players who connect the view of the current sector, from
-`level.scene_sector[n]` in `scene_presets/<map>.scr` (`start`, `end`, `angles`). Only m5l3 has one.
-The text names the objectives from `level.rush_def`.
+`scene_tour.scr` shows views of the current sector to players who connect and, with `scene_death`,
+to dead players. They are the entries of `level.scene_view` whose `sector` matches, in
+`scene_presets/<map>.scr`. Only m5l3 has any. The connection text names the objectives from
+`level.rush_def`.
 
 ## Scoreboard
 
