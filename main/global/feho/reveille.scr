@@ -58,6 +58,14 @@ event_player_spawned:
     // Let the tips message from messages.scr go first
     wait 8
 
+    // Don't compete with the scene tour text, then leave a moment to breathe
+    if (local.player && local.player.scene_tour_active == 1)
+    {
+        while (local.player && local.player.scene_tour_active == 1)
+            wait 0.5
+        wait 2
+    }
+
     if (!local.player)
         end
 
