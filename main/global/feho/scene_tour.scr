@@ -43,10 +43,9 @@ event_player_connected:
 
     local.player.scene_connected_at = level.time
 
-    // Let the engine finish putting the player in spectator mode
-    wait 0.5
-
-    if (!local.player || local.player.dmteam != "spectator")
+    // No wait here: the player is already a spectator, and any delay would show
+    // the normal spectator view for a moment before the scene.
+    if (local.player.dmteam != "spectator")
         end
 
     local.key = waitthread global/feho/reveille.scr::player_key local.player
