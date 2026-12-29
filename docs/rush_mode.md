@@ -109,6 +109,14 @@ When a sector opens, `rush_bots.scr::move_to_sector` sends the bots still alive 
 `rush_bots.scr` gives each job to the nearest bot in a straight line. Next to an outer wall, that
 is often a bot on the wrong side of it: keep `stand` away from such walls.
 
+Attacker bots escort a live bomb until 7 s before it explodes, then run out of its radius by the
+way they came. `bot_stuck.scr` leaves alone a bot that stands at the post of its current order.
+
+Two things on m5l3 exist only for the paths of bots. Bots stay off low ground under a trigger named
+`minefield` (`maps/m5l3.scr`): it covers the river and the south, never the low Allied spawns in the
+north-east. The hidden box under the Flak 88 (`spawn_flak`) makes them walk around the gun; an
+obstacle counts only if it is at least 100 units from its centre to a corner.
+
 ## Scene tour
 
 `scene_tour.scr` shows views of the current sector to players who connect and, with `scene_death`,

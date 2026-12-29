@@ -14,6 +14,9 @@ main:
     // With an odd quota one objective gets the extra escort: vary it per round.
     level.rushbot_first = randomint(level.rush_obj_count)
     level.rushbot_trap_count = 0
+    // Seconds before a blast when the attackers run out. A defuse takes 6s, so one that
+    // starts later is too late anyway. Running out takes up to 6s.
+    level.rushbot_leave = 7
     local.next_report = 0
 
     while (level.rush_phase != "over" && level.rushbot_generation == local.generation)
@@ -28,6 +31,7 @@ main:
         }
         level.rushbot_debug = int(getcvar "rush_debug")
         waitthread collect
+        waitthread leave_blasts
         waitthread order_attackers
         waitthread order_defenders
         waitthread release_unassigned
@@ -85,7 +89,10 @@ collect:
             level.rushbot_bot[local.t][level.rushbot_count[local.t]] = local.p
         }
         else
+        {
             local.t = 0
+            local.p.rushbot_safe = NIL  // see leave_blasts: of no use after a respawn
+        }
 
         if (local.p.rushbot_slot != NIL)
         {
@@ -153,6 +160,8 @@ cover_all local.t local.kind local.live:
         if (!local.obj || local.obj.exploded == 1) continue
         if (local.live == 1 && local.obj.live != 1) continue
         if (local.live == 0 && local.obj.live == 1) continue
+        // Too late to escort this bomb: see leave_blasts.
+        if (local.t == 1 && local.live == 1 && local.obj.explode_at - level.time <= level.rushbot_leave) continue
         local.pos = local.obj.cover1
         if (local.kind == 3 || local.kind == 5)
             local.pos = local.obj.cover2
@@ -390,6 +399,145 @@ move_bot local.bot local.pos:
     if (level.rushbot_debug == 1)
         println "[rush_bots] moved bot=" local.bot.entnum " " local.status " dist=" (int(vector_length(local.bot.origin - local.pos))) " t=" level.time
 end
+
+// Attackers leave the blast of their own bomb during its last seconds, with or without an order.
+leave_blasts:
+    for (local.i = 1; local.i <= level.rushbot_count[1]; local.i++)
+    {
+        local.bot = level.rushbot_bot[1][local.i]
+        if (!local.bot) continue
+        for (local.n = 1; local.n <= level.rush_obj_count; local.n++)
+        {
+            local.obj = level.rush_obj[local.n]
+            if (!local.obj || local.obj.exploded == 1) continue
+            // Its last position before it came near is a way out it can walk back to. The margin
+            // is wider than the one below: a move ends a little short of its goal.
+            if (!(vector_within local.bot.origin local.obj.rush_front (local.obj.rush_radius + 300)))
+                local.bot.rushbot_safe[local.n] = local.bot.origin
+            else if (local.obj.live == 1 && local.obj.explode_at - level.time <= level.rushbot_leave && vector_within local.bot.origin local.obj.rush_front (local.obj.rush_radius + 120))
+            {
+                if (local.bot.isHoldingPosition != 1 && local.bot.rushbot_moving != 1)
+                    thread leave_blast local.bot local.obj local.n
+            }
+        }
+    }
+end
+
+// 0: ends in the blast of a bomb that is about to explode. 1: only crosses one. 2: good.
+// The slack covers a bomb that follows closely. A line that starts in a blast crosses it only
+// if it gets closer to the bomb.
+rate_way local.from local.to:
+    local.rate = 2
+    for (local.n = 1; local.n <= level.rush_obj_count; local.n++)
+    {
+        local.obj = level.rush_obj[local.n]
+        if (!local.obj || local.obj.live != 1 || local.obj.explode_at - level.time > level.rushbot_leave + 3) continue
+        if (vector_within local.to local.obj.rush_front (local.obj.rush_radius + 200)) end 0
+        local.near = vector_length (local.from - local.obj.rush_front) - 60
+        if (local.near > local.obj.rush_radius)
+            local.near = local.obj.rush_radius
+        for (local.i = 1; local.i <= 4; local.i++)
+        {
+            if (local.near > 0 && vector_within (local.from + (local.to - local.from) * (local.i * 0.2)) local.obj.rush_front local.near)
+                local.rate = 1
+        }
+    }
+end local.rate
+
+// Keeps the bot out until the bomb explodes or is defused, then hands it back to the orders.
+leave_blast local.bot local.obj local.n:
+    local.bot.rushbot_moving = 1
+    waitthread release local.bot
+    local.id = NIL
+    local.pos = NIL
+    local.try = 0
+    local.held = 0
+    if (level.rushbot_debug == 1)
+        println "[rush_bots] leaves " local.obj.id " bot=" local.bot.entnum " dist=" (int(vector_length(local.bot.origin - local.obj.rush_front))) " t=" level.time
+    while (local.bot && isalive local.bot && local.obj && local.obj.live == 1 && level.rush_phase != "over")
+    {
+        local.status = "none"
+        if (local.id != NIL)
+            local.status = local.bot bot_commandstatus local.id
+        // Death and respawn, or a newer scripted move.
+        if (local.status == "cancelled" || local.status == "superseded") break
+        if (!(vector_within local.bot.origin local.obj.rush_front (local.obj.rush_radius + 120)))
+        {
+            // Out: wait there, still shooting. Its own AI would soon walk back to the bomb.
+            if (local.status != "running" && local.held == 0)
+            {
+                local.held = 1
+                local.bot bot_holdposition 1
+            }
+        }
+        else if (local.status != "running" && local.held == 0)
+        {
+            // At a second try, the last move failed or stopped short.
+            local.try++
+            local.pos = waitthread way_out local.bot local.obj local.n local.pos
+            if (local.pos == NIL)
+            {
+                local.held = 1
+                local.bot bot_holdposition 1
+            }
+            else
+                local.id = local.bot bot_movenear local.pos 64
+        }
+        wait 0.25
+    }
+    if (!local.bot) end
+    if (local.held == 1)
+        local.bot bot_holdposition 0
+    else if (local.id != NIL)
+    {
+        local.status = local.bot bot_commandstatus local.id
+        if (local.status == "running")
+            local.bot bot_stop
+    }
+    local.bot.rushbot_moving = NIL
+    if (level.rushbot_debug == 1 && local.obj)
+        println "[rush_bots] left " local.obj.id " bot=" local.bot.entnum " alive=" (isalive local.bot) " tries=" local.try " dist=" (int(vector_length(local.bot.origin - local.obj.rush_front))) " t=" level.time
+end
+
+// The bot's own way back first. If that is no good, the nearest one of the whole team: a far one
+// is often on the other side of the bomb. If there is none, the other objective.
+// NIL: better stay here than run through a blast.
+way_out local.bot local.obj local.n local.failed:
+    if (local.failed == NIL && local.bot.rushbot_safe != NIL && local.bot.rushbot_safe[local.n] != NIL)
+    {
+        if ((waitthread rate_way local.bot.origin local.bot.rushbot_safe[local.n]) == 2)
+            end local.bot.rushbot_safe[local.n]
+    }
+    local.best = NIL
+    local.distance = 999999
+    for (local.i = 1; local.i <= level.rushbot_count[1]; local.i++)
+    {
+        local.b = level.rushbot_bot[1][local.i]
+        if (!local.b || local.b.rushbot_safe == NIL || local.b.rushbot_safe[local.n] == NIL) continue
+        local.pos = local.b.rushbot_safe[local.n]
+        local.rate = waitthread rate_way local.bot.origin local.pos
+        if (local.rate == 0) continue
+        local.d = vector_length (local.pos - local.bot.origin)
+        if (local.rate == 1)
+            local.d = local.d + 5000
+        // The same one again is still better than a run across the blast.
+        if (local.failed != NIL && vector_within local.pos local.failed 100)
+            local.d = local.d + 400
+        if (local.d < local.distance)
+        {
+            local.distance = local.d
+            local.best = local.pos
+        }
+    }
+    if (local.distance > 5000 && !(vector_within local.bot.origin local.obj.rush_front (local.obj.rush_radius + 40)))
+        end NIL
+    if (local.best != NIL) end local.best
+    for (local.i = 1; local.i <= level.rush_obj_count; local.i++)
+    {
+        local.other = level.rush_obj[local.i]
+        if (local.other && local.other.live != 1) end local.other.cover1
+    }
+end NIL
 
 release_unassigned:
     for (local.i = 1; local.i <= $player.size; local.i++)

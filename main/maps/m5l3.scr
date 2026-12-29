@@ -523,12 +523,18 @@ Map_Guard:
 	$Killah.origin = ( -391.95 694.68 128.13 ) 
 	$Killah setsize ( -9999 -9999 -900 ) ( 9999 9999 2 )
 	$Killah setthread die
+
+	// Harmless by itself: the engine keeps bots off the ground under a trigger named
+	// "minefield". Only the river and what is south of it: further north the low ground is
+	// where the Allies spawn, and bots could not walk out of there.
+	spawn trigger_multipleall "targetname" "minefield"
+	$minefield.origin = ( -391.95 694.68 128.13 ) 
+	$minefield setsize ( -9999 -9999 -900 ) ( 9999 1100 2 )
 	
 end
 
 die:
 	
-	iprintln "*** - Map_Guard Triggered - ***"
 	local.punk = parm.other
 	if!(isalive local.punk)
 	{

@@ -105,6 +105,15 @@ check_bots:
             continue
         }
 
+        // A bot at the post of its Rush order is told to stand there. rush_bots.scr drops the
+        // order of one that should be doing something else.
+        if (local.bot.rushbot_slot != NIL && vector_within local.bot.origin local.bot.rushbot_pos 128)
+        {
+            local.bot.bot_stuck_anchor = NIL
+            local.bot.bot_stuck_since = NIL
+            continue
+        }
+
         waitthread check_bot local.bot
     }
 end

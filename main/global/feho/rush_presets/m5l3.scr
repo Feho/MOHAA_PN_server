@@ -133,6 +133,8 @@ start_sector local.sector:
         waitthread toggle "R" 1 12 1
         waitthread toggle "Y" 1 10 0
         waitthread toggle "XX" 1 15 1
+        // On the open quay: half of those who spawned there were shot within 8 s.
+        waitthread toggle "XX" 12 13 0
     }
 end
 
@@ -157,6 +159,15 @@ spawn_flak:
     local.shield solid
     local.shield setsize ( -66 -17 0 ) ( 66 17 107 )
     local.shield hide
+
+    // For bots only: their paths ignore anything as small as the two boxes above, so
+    // they pushed against the shield for good. This box is just wide enough to count
+    // (100 units from its centre to a corner) and sends them round, west of the
+    // sandbags. It is under the ground, players and bullets never touch it.
+    local.detour = spawn script_model model "models/static/exp_crate1.tik" origin ( -292 -135 334 ) targetname "rush_flak"
+    local.detour solid
+    local.detour setsize ( -40 -92 0 ) ( 40 92 36 )
+    local.detour hide
 end
 
 // For show only: the gun's collision is gone, as before.
@@ -235,6 +246,8 @@ blow_bridge:
     // them up in the river, in front of the camera.
     if ($Killah)
         $Killah remove
+    if ($minefield)
+        $minefield remove
 
     // Small charges at once, the bridge itself falls 1.5 s later.
     wait 0.7

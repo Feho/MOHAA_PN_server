@@ -1,4 +1,4 @@
-// Fills the undrawn walls of m5l3's south bank.
+// Fills the undrawn walls and the undrawn kerb of m5l3's south bank.
 //
 // The houses there were only meant to be seen from the river, so their south walls and
 // roof slopes are solid but not drawn. The same brush model, turned by 180 degrees about
@@ -15,7 +15,9 @@ main:
 
     // The offset keeps the shared east and west walls from flickering, and brings the
     // new wall just in front of the solid one.
-    waitthread add_copy "*68" ( 1904 -1407 700 ) ( 2 -3 -1 ) 6
+    // Set 6 uses the model of set 9, the same house: its own one (*68) has no drawn face
+    // under the eaves, and the sky showed between the walls and the roof.
+    waitthread add_copy "*51" ( 1904 -1406 704 ) ( 2 -3 -1 ) 6
     waitthread add_copy "*51" ( -1936 -1312 704 ) ( 2 -2 -1 ) 9
 
     // both sides of the road to the bridge
@@ -31,6 +33,21 @@ main:
 
     // Set 5, the easternmost house, is left open: it is neither square to the others nor
     // symmetrical, and a turned copy leaves pieces of roof hanging over the river side.
+
+    waitthread add_kerb
+end
+
+// The south edge of the pavement north of the road (y -1840, x -240 to 1816) is not drawn
+// either: the sky showed as a long strip. A row of flat stone walls (*235, 320 long, 8
+// thick, 176 high, one drawn face) is sunk into the pavement, top at ground level (392).
+// Nothing sticks out; the last wall ends under the pavement of the next road.
+add_kerb:
+    for (local.i = 0; local.i < 7; local.i++)
+    {
+        local.wall = spawn script_object model "*235"
+        local.wall.origin = ( -81 -1836 304 ) + ( 320 0 0 ) * local.i
+        local.wall.angles = ( 0 90 0 )
+    }
 end
 
 // The copy must stay solid: clients only draw a brush model when its entity is solid.
