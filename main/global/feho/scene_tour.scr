@@ -4,7 +4,8 @@ Scene tour
 Shows a slow camera move over the map to a player who has just connected and
 has not picked a team. Fire opens the team menu as usual and ends the scene;
 Use only skips it. Players who never joined a team also get the ticket rule,
-the others only a reminder of the key to press.
+the others only a reminder of the key to press. In Rush the view and the text
+follow the current sector, and "joined once" means once in Rush.
 
 scene_tour cvar: 1 = on, 0 or unset = off.
 
@@ -50,7 +51,17 @@ event_player_connected:
     if (local.player.dmteam != "spectator")
         end
 
-    local.player startscenecamera level.scene_start level.scene_end level.scene_angles level.scene_seconds
+    local.start = level.scene_start
+    local.finish = level.scene_end
+    local.angles = level.scene_angles
+    if (level.rush_active == 1 && level.scene_sector != NIL && level.scene_sector[level.rush_sector] != NIL)
+    {
+        local.start = level.scene_sector[level.rush_sector]["start"]
+        local.finish = level.scene_sector[level.rush_sector]["end"]
+        local.angles = level.scene_sector[level.rush_sector]["angles"]
+    }
+
+    local.player startscenecamera local.start local.finish local.angles level.scene_seconds
     if (local.player.scenecameraactive != 1)
     {
         println ("[scene_tour] could not start for player " + local.player.entnum)
@@ -64,7 +75,7 @@ event_player_connected:
     local.player.scene_tour_active = 1
     waitthread global/feho/leaderboard.scr::hide_player local.player
 
-    local.key = waitthread global/feho/reveille.scr::player_key local.player
+    local.key = waitthread seen_key local.player
     if (session.scene_seen[local.key] == 1)
         waitthread show_short_text local.player
     else
@@ -93,25 +104,65 @@ event_player_spawned:
     println ("[scene_tour] first spawn player=" + self.entnum + " after=" + (level.time - self.scene_connected_at))
     self.scene_connected_at = NIL
 
-    local.key = waitthread global/feho/reveille.scr::player_key self
+    local.key = waitthread seen_key self
     session.scene_seen[local.key] = 1
 end
 
+seen_key local.player:
+    local.key = waitthread global/feho/reveille.scr::player_key local.player
+    if (level.rush_active == 1)
+        local.key = "rush " + local.key
+end local.key
+
+// "Sector 1: Supply Depot (A), King Tiger (B)"
+sector_line:
+    local.names = ""
+    for (local.n = 1; local.n <= level.rush_def_count; local.n++)
+    {
+        if (level.rush_def[local.n]["sector"] != level.rush_sector)
+            continue
+        if (local.names != "")
+            local.names = local.names + ", "
+        local.names = local.names + level.rush_def[local.n]["label"] + " (" + level.rush_def[local.n]["id"] + ")"
+    }
+end ("Sector " + level.rush_sector + ": " + local.names)
+
 // HUD 127-129. Stock clients only advertise Use/Jump/Duck here, so name Fire.
 show_full_text local.player:
-    waitthread global/feho/hud_lib.scr::draw_rect local.player 127 "center" "bottom" 0 -268 470 98 ( 0.04 0.04 0.04 ) 0.6
+    local.height = 98
+    if (level.rush_active == 1)
+        local.height = 112
+    waitthread global/feho/hud_lib.scr::draw_rect local.player 127 "center" "bottom" 0 -268 470 local.height ( 0.04 0.04 0.04 ) 0.6
 
     ihuddraw_font local.player 128 "facfont-20"
     ihuddraw_align local.player 128 "center" "bottom"
     ihuddraw_rect local.player 128 -220 -260 0 0
     ihuddraw_color local.player 128 0.95 0.85 0.55
-    ihuddraw_string local.player 128 "TICKETS: OUTLAST THE ENEMY TEAM"
+    if (level.rush_active == 1)
+        ihuddraw_string local.player 128 "RUSH: DESTROY OR DEFEND A AND B"
+    else
+        ihuddraw_string local.player 128 "TICKETS: OUTLAST THE ENEMY TEAM"
     ihuddraw_alpha local.player 128 1.0
+
+    if (level.rush_active == 1)
+    {
+        local.line = waitthread sector_line
+        waitthread draw_body local.player -220 -236 ("Allies attack, Axis defend. " + level.rush_sector_count + " sectors to take.\n" + local.line + "\nHold USE at A or B to arm or defuse a bomb.\n\nPress FIRE to join a team.")
+        end
+    }
 
     waitthread draw_body local.player -220 -236 "Every death costs your team a ticket.\nAt 0 tickets, your team can no longer respawn.\n\nPress FIRE to join a team."
 end
 
 show_short_text local.player:
+    if (level.rush_active == 1)
+    {
+        local.line = waitthread sector_line
+        waitthread global/feho/hud_lib.scr::draw_rect local.player 127 "center" "bottom" 0 -170 330 46 ( 0.04 0.04 0.04 ) 0.6
+        waitthread draw_body local.player -150 -163 (local.line + "\nPress FIRE to join a team.")
+        end
+    }
+
     waitthread global/feho/hud_lib.scr::draw_rect local.player 127 "center" "bottom" 0 -170 200 30 ( 0.04 0.04 0.04 ) 0.6
     waitthread draw_body local.player -84 -163 "Press FIRE to join a team."
 end

@@ -81,6 +81,9 @@ tdmtype:
 	else
 		exec global/feho/tickets.scr
 
+	// Camera move shown to players who connect (off unless scene_tour is set)
+	exec global/feho/scene_tour.scr
+
 	$tankclip.origin = ( -430.51 -56.42 381.42 )
 	$tankclip2 notsolid
 	$explodersmashed notsolid

@@ -108,6 +108,12 @@ When a sector opens, `rush_bots.scr::move_to_sector` sends the bots still alive 
 `rush_bots.scr` gives each job to the nearest bot in a straight line. Next to an outer wall, that
 is often a bot on the wrong side of it: keep `stand` away from such walls.
 
+## Scene tour
+
+`scene_tour.scr` shows players who connect the view of the current sector, from
+`level.scene_sector[n]` in `scene_presets/<map>.scr` (`start`, `end`, `angles`). Only m5l3 has one.
+The text names the objectives from `level.rush_def`.
+
 ## Scoreboard
 
 `update_scoreboard` in `rush.scr` writes the current sector and its objectives into the

@@ -233,6 +233,10 @@ show_ticket_help local.player:
     if (local.player.tickets_help_shown == 1)
         end
 
+    // The Rush help depends on the team, and connecting already spawns a spectator.
+    if (level.rush_active == 1 && local.player.dmteam == "spectator")
+        end
+
     local.player.tickets_help_shown = 1
 
     if (level.rush_active == 1)

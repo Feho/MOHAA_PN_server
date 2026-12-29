@@ -1,0 +1,24 @@
+// Scene tour preset for m5l3: one view per Rush sector, the bridge otherwise.
+// The path must be clear of walls: startscenecamera refuses a blocked one.
+
+// Over the King Tiger, down the street to the bridge. The depot is under a roof
+// and too far away to share the view.
+level.scene_sector[1]["start"]  = ( 64 3925 710 )
+level.scene_sector[1]["end"]    = ( -148 4038 710 )
+level.scene_sector[1]["angles"] = ( 23.7 242 0 )
+
+// The bridge, between the tower (left) and the house (right)
+level.scene_sector[2]["start"]  = ( 149 2577 1340 )
+level.scene_sector[2]["end"]    = ( -73 2668 1340 )
+level.scene_sector[2]["angles"] = ( 32 247.9 0 )
+
+// The Flak and the south bank, seen from the bridge
+level.scene_sector[3]["start"]  = ( -268 744 610 )
+level.scene_sector[3]["end"]    = ( -500 805 610 )
+level.scene_sector[3]["angles"] = ( 5.1 255.4 0 )
+
+level.scene_start  = level.scene_sector[2]["start"]
+level.scene_end    = level.scene_sector[2]["end"]
+level.scene_angles = level.scene_sector[2]["angles"]
+
+end 1
