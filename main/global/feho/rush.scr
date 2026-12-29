@@ -303,7 +303,6 @@ end_rush local.winner local.reason:
     println ("[rush] over winner=" + local.winner + " reason=" + local.reason + " sector=" + level.rush_sector + " t=" + level.time)
 
     waitthread hide_hud
-    waitthread restore_roundlimit
 
     if (local.reason == "objectives")
         local.text = "The last sector has fallen!"
@@ -311,15 +310,30 @@ end_rush local.winner local.reason:
         local.text = "The attack has been repelled!"
     else
         local.text = "Time is up, the objectives held!"
-    thread global/feho/notify.scr::show local.text "success" 4.0
 
-    if (local.winner == level.rush_defenders && level.rush_defended_hook != NIL)
-    {
+    local.hook = level.rush_conquered_hook
+    if (local.winner == level.rush_defenders)
         local.hook = level.rush_defended_hook
+
+    if (local.hook != NIL)
+    {
+        // The engine clock would close the round in the middle of the scene
+        if (level.rush_round_start != NIL && level.time - level.rush_round_start > level.rush_round_limit * 60 - 30)
+            setcvar "roundlimit" ("" + (level.rush_round_limit + 1))
+        thread show_result local.text 3
         waitthread local.hook
     }
+    else
+        thread show_result local.text 0
 
+    waitthread restore_roundlimit
     waitthread global/feho/tickets.scr::finish_round local.winner
+end
+
+show_result local.text local.delay:
+    if (local.delay > 0)
+        wait local.delay
+    waitthread global/feho/notify.scr::show local.text "success" 4.0
 end
 
 // -------------------------------------------------------
@@ -347,10 +361,12 @@ on_exploded local.obj local.planter:
     if (level.rush_phase != "live" || local.obj == NIL || local.obj == NULL)
         end
 
-    thread global/feho/notify.scr::show ("Objective " + local.obj.id + " destroyed - " + local.obj.label) "warning" 3.0
     waitthread update_scoreboard
     waitthread update_hud
-    waitthread check_end
+    thread check_end
+    // The end of the round has its own message
+    if (level.rush_phase != "over")
+        thread global/feho/notify.scr::show ("Objective " + local.obj.id + " destroyed - " + local.obj.label) "warning" 3.0
 end
 
 // -------------------------------------------------------

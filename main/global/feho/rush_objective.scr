@@ -275,6 +275,10 @@ explode:
     local.amount = waitthread global/feho/xp.scr::configured_amount "xp_rush_destroy" 200
     thread global/feho/xp.scr::award_xp local.planter local.amount "OBJECTIVE DESTROYED"
 
+    // Set by an ending scene, which has just started: let players see this last blast.
+    if (level.rush_blast_delay != NIL)
+        wait level.rush_blast_delay
+
     self stoploopsound
     self hide
     if (self.trigger)

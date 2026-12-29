@@ -8,6 +8,7 @@ level.rush_sector_name[2] = "the bridgehead"
 level.rush_sector_name[3] = "the south bank"
 level.rush_sector_hook = global/feho/rush_presets/m5l3.scr::start_sector
 level.rush_defended_hook = global/feho/rush_presets/m5l3.scr::blow_bridge
+level.rush_conquered_hook = global/feho/rush_presets/m5l3.scr::take_south_bank
 
 level.rush_def_count = 6
 
@@ -217,11 +218,55 @@ add_spawn local.side local.name local.origin local.angle:
     $(local.name) disablespawn
 end
 
-// The defence held: the Germans blow the bridge.
+// The defence held: the Germans blow the bridge. Seen from the river, with the town behind.
 blow_bridge:
+    waitthread global/feho/rush_ending.scr::show_all ( 960 330 520 ) ( 760 180 560 ) ( 5 158 0 ) 11
+
+    // Bots go on crossing where the bridge was. The map protection would blow each of
+    // them up in the river, in front of the camera.
+    if ($Killah)
+        $Killah remove
+
+    // Small charges at once, the bridge itself falls 1.5 s later.
+    wait 0.7
     thread global/exploder.scr::explode 101
-    wait 2
+    wait 1.5
+    thread global/feho/rush_ending.scr::blast ( -300 600 330 ) 1.5
+    thread global/feho/rush_ending.scr::blast ( -300 1000 330 ) 1.5
+    earthquake 1.5 10 0 1
+    wait 0.5
     for (local.set = 301; local.set <= 308; local.set++)
         thread global/exploder.scr::explode local.set
-    wait 5
+    thread global/feho/rush_ending.scr::blast ( -400 800 420 ) 2
+    wait 4
+end
+
+// The attack won: the ammunition of the south bank goes up with the last objective, and
+// three fighters fly over. Seen from above the bridge.
+take_south_bank:
+    // rush_objective.scr holds the last blast that long, for the view to be in place
+    if (int(getcvar "scene_ending") > 0)
+        level.rush_blast_delay = 1.2
+    waitthread global/feho/rush_ending.scr::show_all ( -480 1240 900 ) ( -640 960 840 ) ( 12 270 0 ) 11
+
+    wait 1.2
+    thread global/feho/rush_ending.scr::blast ( -292 -156 420 ) 1.5
+    wait 0.6
+    thread global/feho/rush_ending.scr::blast ( -940 -30 400 ) 1.5
+    earthquake 1.5 10 0 1
+    wait 0.6
+    // the house left of the road, then the large one on its right
+    thread global/exploder.scr::explode 2
+    wait 1
+    thread global/exploder.scr::explode 1
+    thread global/feho/rush_ending.scr::blast ( -960 -560 560 ) 2
+    earthquake 1.5 10 0 1
+    thread global/feho/rush_ending.scr::fire ( -292 -156 420 ) 1.5
+    wait 1
+
+    // They need two seconds to come into view, when the smoke has thinned out.
+    thread global/feho/rush_ending.scr::fly_by ( -500 4400 1150 ) ( -500 -4400 1050 ) 2200
+    thread global/feho/rush_ending.scr::fly_by ( -150 4800 1190 ) ( -150 -4000 1090 ) 2200
+    thread global/feho/rush_ending.scr::fly_by ( -850 4800 1190 ) ( -850 -4000 1090 ) 2200
+    wait 3
 end

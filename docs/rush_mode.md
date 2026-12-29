@@ -69,6 +69,7 @@ Every reader must supply the default when the cvar is empty. They stay commented
 | `global/feho/rush.scr` | Mode gate, state, sector start, win conditions, announcements, HUD |
 | `global/feho/rush_objective.scr` | Objective entity, arm/defuse/explode, sounds, marker, XP |
 | `global/feho/rush_presets/<map>.scr` | Map data (`main`, `end 1`), spawns per sector, final destruction |
+| `global/feho/rush_ending.scr` | Camera and effects for the end of a round |
 | `global/feho/rush_respawn.scr` | The one call that needs our engine build |
 | `global/feho/rush_bots.scr` | Bot orders through `level bot_setobjective` |
 | `global/feho/tickets.scr` | Small backward-compatible hooks |
@@ -114,6 +115,18 @@ is often a bot on the wrong side of it: keep `stand` away from such walls.
 to dead players. They are the entries of `level.scene_view` whose `sector` matches, in
 `scene_presets/<map>.scr`. Only m5l3 has any. The connection text names the objectives from
 `level.rush_def`.
+
+## Ending scene
+
+A preset can set `level.rush_defended_hook` and `level.rush_conquered_hook` (unquoted script labels).
+`end_rush` calls the one of the winning side before it closes the round, which it does when the hook
+returns. `rush_ending.scr` has the helpers: `show_all` films it for every player if `scene_ending` is `1`,
+`blast`, `fire` and `fly_by` are effects without damage. Only m5l3 has endings, about 9 s long.
+
+- `show_all` needs our `game.so`: the last argument of `startscenecamera` makes it take over living
+  players too, who then can't act nor be hurt. The last view stays behind the scores.
+- `level.rush_blast_delay`, set by the hook, holds the blast of the last objective until the view is there.
+- The hook of the defenders runs when time is up: `end_rush` then gives the engine clock one more minute.
 
 ## Scoreboard
 

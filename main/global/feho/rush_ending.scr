@@ -1,0 +1,62 @@
+/*
+Rush: helpers for the scene shown to everyone when a round ends.
+
+A preset whose map deserves one sets level.rush_defended_hook and / or
+level.rush_conquered_hook. rush.scr calls the hook of the winning side before it
+closes the round; the hook lasts as long as the scene.
+
+Cvar: scene_ending  0 or unset = same destruction, but players keep their own view.
+startscenecamera only exists in our OpenMoHAA build.
+*/
+
+// Same slow camera move for every player, dead or alive. The engine then holds the
+// last view until the next round, and nobody can act nor be hurt meanwhile.
+show_all local.start local.finish local.angles local.seconds:
+    if (int(getcvar "scene_ending") <= 0)
+        end
+
+    local.shown = 0
+    for (local.i = 1; local.i <= $player.size; local.i++)
+    {
+        local.player = $player[local.i]
+        if (!local.player || isBot local.player)
+            continue
+
+        local.player startscenecamera local.start local.finish local.angles local.seconds 1
+        local.shown += local.player.scenecameraactive
+    }
+    println ("[rush] ending scene players=" + local.shown + " t=" + level.time)
+end
+
+// Fireball, flying stones and a deep blast. For show only: it hurts nobody.
+blast local.origin local.scale:
+    local.fx = spawn script_model model "models/animate/explosion_bridge.tik" origin local.origin scale local.scale
+    local.fx notsolid
+    local.fx anim start
+    thread remove_later local.fx 4
+end
+
+fire local.origin local.scale:
+    local.fx = spawn script_model model "models/emitters/fireandsmoke.tik" origin local.origin scale local.scale
+    local.fx notsolid
+    local.fx anim start
+end
+
+// Fighter in straight flight, units per second.
+fly_by local.from local.to local.speed:
+    local.plane = spawn script_model model "models/vehicles/p47fly.tik" origin local.from
+    local.plane notsolid
+    local.plane.angles = vector_toangles (local.to - local.from)
+    local.plane speed local.speed
+    local.plane playsound m1l3b_stuka_strafing_run
+    local.plane moveto local.to
+    local.plane waitmove
+    if (local.plane)
+        local.plane remove
+end
+
+remove_later local.ent local.seconds:
+    wait local.seconds
+    if (local.ent)
+        local.ent remove
+end
