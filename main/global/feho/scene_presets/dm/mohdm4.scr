@@ -1,5 +1,6 @@
 // Scene tour preset for mohdm4. Players who connect see the first view.
 // The path must be clear of walls: startscenecamera refuses a blocked one.
+// It does not notice a start inside a hollow house, whose walls are invisible from within.
 
 level.scene_view_count = 3
 
@@ -9,9 +10,9 @@ level.scene_view[1]["end"]    = ( 18 1997 791 )
 level.scene_view[1]["angles"] = ( 9.5 274.9 0 )
 
 // The bridge, from the opposite bank
-level.scene_view[2]["start"]  = ( -820 -1585 581 )
-level.scene_view[2]["end"]    = ( -635 -1738 581 )
-level.scene_view[2]["angles"] = ( 9.6 50.4 0 )
+level.scene_view[2]["start"]  = ( -556 -638 775 )
+level.scene_view[2]["end"]    = ( -319 -677 775 )
+level.scene_view[2]["angles"] = ( 8.0 80.6 0 )
 
 // The bridge, from the river
 level.scene_view[3]["start"]  = ( 730 400 473 )
