@@ -1,12 +1,14 @@
 /*
-Scene tour (prototype)
+Scene tour
 
-Shows a slow camera move over the map, with the ticket rule, to a player who
-has just connected and has not picked a team. Fire opens the team menu as usual
-and ends the scene; Use only skips it.
+Shows a slow camera move over the map to a player who has just connected and
+has not picked a team. Fire opens the team menu as usual and ends the scene;
+Use only skips it. Players who never joined a team also get the ticket rule,
+the others only a reminder of the key to press.
 
-scene_tour cvar: 0 or unset = off, 1 = each player once per server uptime,
-2 = at every connection and map change (for testing).
+scene_tour cvar: 1 = on, 0 or unset = off.
+
+A map change keeps the team of a player, so only spectators see the tour again.
 
 Exec'd by each map that has a camera path in scene_presets/<mapname>.scr.
 startscenecamera only exists in our OpenMoHAA build.
@@ -48,10 +50,6 @@ event_player_connected:
     if (local.player.dmteam != "spectator")
         end
 
-    local.key = waitthread global/feho/reveille.scr::player_key local.player
-    if (int(getcvar "scene_tour") != 2 && session.scene_seen[local.key] == 1)
-        end
-
     local.player startscenecamera level.scene_start level.scene_end level.scene_angles level.scene_seconds
     if (local.player.scenecameraactive != 1)
     {
@@ -65,7 +63,12 @@ event_player_connected:
     // leaderboard.scr leaves the screen free while this is set
     local.player.scene_tour_active = 1
     waitthread global/feho/leaderboard.scr::hide_player local.player
-    waitthread show_text local.player
+
+    local.key = waitthread global/feho/reveille.scr::player_key local.player
+    if (session.scene_seen[local.key] == 1)
+        waitthread show_short_text local.player
+    else
+        waitthread show_full_text local.player
 
     while (local.player && local.player.scenecameraactive == 1)
         waitframe
@@ -78,7 +81,7 @@ event_player_connected:
     println ("[scene_tour] stop player=" + local.player.entnum + " after=" + (level.time - local.started) + " team=" + local.player.dmteam)
 end
 
-// Only a player who made it into the game counts as having seen the tour.
+// Only a player who made it into the game counts as knowing the rules.
 event_player_spawned:
     if (!self || isBot self || self.scene_connected_at == NIL)
         end
@@ -95,7 +98,7 @@ event_player_spawned:
 end
 
 // HUD 127-129. Stock clients only advertise Use/Jump/Duck here, so name Fire.
-show_text local.player:
+show_full_text local.player:
     waitthread global/feho/hud_lib.scr::draw_rect local.player 127 "center" "bottom" 0 -268 470 98 ( 0.04 0.04 0.04 ) 0.6
 
     ihuddraw_font local.player 128 "facfont-20"
@@ -105,11 +108,20 @@ show_text local.player:
     ihuddraw_string local.player 128 "TICKETS: OUTLAST THE ENEMY TEAM"
     ihuddraw_alpha local.player 128 1.0
 
+    waitthread draw_body local.player -220 -236 "Every death costs your team a ticket.\nAt 0 tickets, your team can no longer respawn.\n\nPress FIRE to join a team."
+end
+
+show_short_text local.player:
+    waitthread global/feho/hud_lib.scr::draw_rect local.player 127 "center" "bottom" 0 -170 200 30 ( 0.04 0.04 0.04 ) 0.6
+    waitthread draw_body local.player -84 -163 "Press FIRE to join a team."
+end
+
+draw_body local.player local.x local.y local.text:
     ihuddraw_font local.player 129 "verdana-14"
     ihuddraw_align local.player 129 "center" "bottom"
-    ihuddraw_rect local.player 129 -220 -236 0 0
+    ihuddraw_rect local.player 129 local.x local.y 0 0
     ihuddraw_color local.player 129 1 1 1
-    ihuddraw_string local.player 129 "Every death costs your team a ticket.\nAt 0 tickets, your team can no longer respawn.\n\nPress FIRE to join a team."
+    ihuddraw_string local.player 129 local.text
     ihuddraw_alpha local.player 129 1.0
 end
 
