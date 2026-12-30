@@ -24,6 +24,8 @@ just scrcheck            # every script under main/
 
 This runs the engine's real lexer and grammar offline (`tools/scrcheck/`, built on first use from the openmohaa checkout). It catches typos and unbalanced braces in about a second. It does **not** catch duplicate labels, bad lvalues, or illegal `break`/`continue` — those come from the engine's codegen stage and still only appear at map load.
 
+To try a change in the game, also in a cloud session, use the test bench (`just bench`, `just bench-compare`, `just film`); read `tools/testbench/README.md` first.
+
 Other frequently used recipes: `just logs` (filtered server log), `just restart` (systemd), `just test-server` (local server on port 12205 with `developer 1`).
 
 ## Coding Style & Naming Conventions

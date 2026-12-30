@@ -215,6 +215,26 @@ scrcheck-rebuild:
 _scrcheck-build:
     @test -x {{scrcheck}} || ./tools/scrcheck/build.sh
 
+# --- test bench: bot-only rounds and films, away from production (tools/testbench/README.md) ---
+
+# play fast bot-only rounds:  just bench m5l3 --rounds 6   (--rev HEAD --label old for a control group)
+bench map="m5l3" *args="":
+    @python3 tools/testbench/bench.py play {{map}} {{args}}
+
+# compare groups of rounds:  just bench-compare m5l3 old new
+bench-compare map +labels:
+    @python3 tools/testbench/bench.py compare {{map}} {{labels}}
+
+# film a spectator in real time:  just film m5l3 --secs 120 --sector 3 --out film.mkv
+film map="m5l3" *args="":
+    @python3 tools/testbench/bench.py film {{map}} {{args}}
+
+# render or probe a map file without the game:  just bspview <map.bsp> render ...   (usage in tools/testbench/bspview.cpp)
+bspview *args="":
+    @mkdir -p ~/.cache/mohaa-bench
+    @[ ~/.cache/mohaa-bench/bspview -nt tools/testbench/bspview.cpp ] || g++ -O3 -march=native -std=c++17 -pthread tools/testbench/bspview.cpp -o ~/.cache/mohaa-bench/bspview
+    @~/.cache/mohaa-bench/bspview {{args}}
+
 # --- live map (top-down player positions in the browser) ---
 
 # show the current live position snapshot

@@ -24,7 +24,15 @@ just logs                # filtered server log (joins/leaves/chat/anticheat)
 just restart             # restart prod via systemd
 just status              # prod service status
 just test-server         # local test server on port 12205 (cheats + developer on)
+just bench m5l3          # fast bot-only rounds in a throwaway server home
+just film m5l3           # record a real client as a spectator
 ```
+
+### Trying a change in the game
+
+`tools/testbench/` plays bot-only rounds, compares two versions and films a real client, also in a
+cloud session without a screen. Read `tools/testbench/README.md` first: it lists what is needed and
+the traps that make measurements lie.
 
 ### Checking scripts before a map load
 

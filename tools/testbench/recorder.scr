@@ -1,0 +1,70 @@
+// Test bench only: bench.py copies this into a throwaway server home and has the map script
+// exec it. It prints one [S] line and one [P] line per player each second, plus spawns [N] and
+// deaths [K]. The parser is in bench.py (load).
+main:
+    if (level.bench == 1)
+        end
+    level.bench = 1
+    event_subscribe "player_spawned" ev_spawn
+    event_subscribe "player_killed" ev_kill
+    if (int(getcvar "bench_sector") > 1)
+        thread open_sector
+    while (1)
+    {
+        wait 1
+        waitthread state
+        for (local.i = 1; local.i <= $player.size; local.i++)
+        {
+            local.p = $player[local.i]
+            if (!local.p || local.p.dmteam == NIL)
+                continue
+            local.kind = 0
+            if (local.p.rushbot_slot != NIL)
+                local.kind = local.p.rushbot_kind
+            println ("[P] " + level.time + " " + local.p.entnum + " " + local.p.dmteam + " " + (isalive local.p) + " " + int(local.p.origin[0]) + " " + int(local.p.origin[1]) + " " + int(local.p.origin[2]) + " h" + int(local.p.health) + " s" + local.kind + " bot" + (isBot local.p))
+        }
+    }
+end
+
+state:
+    local.phase = "none"
+    local.sector = 0
+    local.allies = 0
+    local.axis = 0
+    if (level.rush_phase != NIL)
+        local.phase = level.rush_phase
+    if (level.rush_sector != NIL)
+        local.sector = level.rush_sector
+    if (level.tickets_allies != NIL)
+        local.allies = level.tickets_allies
+    if (level.tickets_axis != NIL)
+        local.axis = level.tickets_axis
+    println ("[S] " + level.time + " " + local.phase + " " + local.sector + " " + local.allies + " " + local.axis)
+end
+
+ev_spawn:
+    if (!self)
+        end
+    println ("[N] " + level.time + " " + self.entnum + " " + self.dmteam + " " + int(self.origin[0]) + " " + int(self.origin[1]) + " " + int(self.origin[2]))
+end
+
+ev_kill local.attacker local.damage local.inflictor local.position local.direction local.normal local.knockback local.dflags local.mod local.location:
+    if (!self)
+        end
+    local.by = "world"
+    if (local.attacker)
+        local.by = local.attacker.entnum
+    println ("[K] " + level.time + " " + self.entnum + " " + self.dmteam + " " + int(self.origin[0]) + " " + int(self.origin[1]) + " " + int(self.origin[2]) + " " + local.by + " " + local.mod)
+end
+
+// Rush: skips the first sectors. The attackers still start from their first spawns.
+open_sector:
+    local.to = int(getcvar "bench_sector")
+    while (level.rush_phase != "live")
+        wait 1
+    // m5l3: sector 2 opens the bridge.
+    if ($tankclip)
+        $tankclip notsolid
+    level.rush_sector = local.to - 1
+    thread global/feho/rush.scr::advance_sector
+end
