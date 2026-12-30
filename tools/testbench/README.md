@@ -47,8 +47,9 @@ or so are the loading screen. Keep the machine free of other rounds meanwhile.
   at least 10 per version, and mind the standard error that `bench-compare` prints.
 - **Test the whole round, not only the sector you changed.** A fix for sector 3 of m5l3 once
   trapped the attackers at their spawns in sector 1.
-- The bench must have every folder of `main/` that the server reads. Without the squad settings, an
-  earlier version showed a difference in sector 3 of m5l3 that was not there.
+- The bench must have every folder of `main/` that the server reads. An
+  earlier version lacked the squad settings, and showed a difference in sector 3 of m5l3 that this
+  one does not. The cause was not isolated.
 - What follows `[rush] over` in a log belongs to the next map. `bench.py` stops reading there.
 - `--sector` leaves the attackers at their first spawns, so their first minutes are not normal.
 - Bots are not players: they show paths, blockages and script errors, not the balance of a map.
