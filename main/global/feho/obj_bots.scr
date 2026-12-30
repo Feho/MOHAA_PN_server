@@ -1,0 +1,560 @@
+// Bot orders for the objective maps (obj_team1, 2 and 4): fetch the explosives, plant, defuse,
+// escort and guard. Same method as rush_bots.scr: personal orders expire after 2s, so they are
+// renewed every tick, and at most half of the bots of a side get one.
+//
+// exec global/feho/obj_bots.scr <carry> <bomb1> [bomb2]     after bomb_thinker has started
+//   carry 1: planting needs the explosives that lie on the map (obj_dmsd.scr). 0: anyone can plant.
+//
+// Each bomb owns six slots: 1 planter, 2-3 escorts (attackers), 4 defuser, 5 its backup, 6 guard
+// (defenders). The last slot is for the bot that fetches the explosives. The state of a bot lives
+// on its entity. set objbot_debug 1 prints what they do.
+main local.carry local.bomb1 local.bomb2:
+    if (level.objbot_active == 1) end
+    level.objbot_active = 1
+    level.objbot_carry = local.carry
+    level.objbot_count = 0
+    level.objbot_tick = 0
+
+    // obj_team1 moves its bomb at the start of the round.
+    wait 1
+    waitthread add_bomb local.bomb1
+    waitthread add_bomb local.bomb2
+    if (level.objbot_count == 0) end
+    level.objbot_fetch_slot = level.objbot_count * 6 + 1
+    level.objbot_team[1] = level.planting_team
+    level.objbot_team[2] = level.defusing_team
+    // Humans get the first chance to take the explosives.
+    level.objbot_fetch_at = level.time + 20
+
+    while (level.tickets_round_over != 1)
+    {
+        level.objbot_tick++
+        level.objbot_debug = int(getcvar "objbot_debug")
+        waitthread collect
+        waitthread track_bombs
+        if (level.objbot_left == 0) break
+        waitthread order_attackers
+        waitthread order_defenders
+        waitthread release_unassigned
+        wait 0.5
+    }
+    level.objbot_tick++
+    waitthread release_unassigned
+    level.objbot_runner = NIL
+end
+
+add_bomb local.bomb:
+    if (!local.bomb) end
+    if (!$(local.bomb.trigger_name))
+    {
+        println "[obj_bots] no trigger for the bomb at " local.bomb.origin
+        end
+    }
+    waitthread find_stands local.bomb 80 82
+    // A low ceiling: room for a crouched player is enough.
+    if (local.bomb.objbot_stand_count == 0)
+        waitthread find_stands local.bomb 48 48
+    if (local.bomb.objbot_stand_count == 0)
+    {
+        println "[obj_bots] no place to stand at the bomb at " local.bomb.origin
+        end
+    }
+    waitthread find_covers local.bomb
+    local.bomb.objbot_was_live = 0
+    level.objbot_count++
+    level.objbot_bomb[level.objbot_count] = local.bomb
+    println "[obj_bots] bomb " level.objbot_count " at " local.bomb.origin " stands=" local.bomb.objbot_stand_count " covers=" local.bomb.objbot_cover_count
+end
+
+// --- places ---------------------------------------------------------------------------------------
+
+// Places around the bomb from which a player with this height sees it, close enough to use it. Scripts
+// cannot ask for a path: a place that no bot reaches is replaced by the next one (see give). First
+// those where the floor goes on behind: the others can be on top of a crate or in a hole.
+find_stands local.bomb local.height local.eye:
+    local.count = 0
+    local.dists = 48::60::40::72
+    for (local.open = 1; local.open >= 0; local.open--)
+    {
+        for (local.i = 1; local.i <= 4; local.i++)
+        {
+            for (local.a = 0; local.a < 16; local.a++)
+            {
+                // Steps of 157.5 degrees: two places in a row are on different sides.
+                local.pos = waitthread floor_at local.bomb local.dists[local.i] (local.a * 157.5) local.height local.eye
+                if (local.pos == NIL) continue
+                if ((waitthread floor_goes_on local.pos (local.a * 157.5)) != local.open) continue
+                local.count++
+                local.bomb.objbot_stand[local.count] = local.pos
+            }
+            waitframe
+        }
+    }
+    local.bomb.objbot_stand_count = local.count
+    local.bomb.objbot_stand_at = 1
+    local.bomb.objbot_stand_good = 0
+end
+
+find_covers local.bomb:
+    local.count = 0
+    local.dists = 260::180::380
+    for (local.i = 1; local.i <= 3; local.i++)
+    {
+        for (local.a = 0; local.a < 8; local.a++)
+        {
+            local.pos = waitthread floor_at local.bomb local.dists[local.i] (local.a * 135) 80 82
+            if (local.pos != NIL)
+            {
+                local.count++
+                local.bomb.objbot_cover[local.count] = local.pos
+            }
+        }
+        waitframe
+    }
+    if (local.count == 0)
+    {
+        local.count = 1
+        local.bomb.objbot_cover[1] = local.bomb.objbot_stand[1]
+    }
+    local.bomb.objbot_cover_count = local.count
+    local.bomb.objbot_cover_at = 0
+end
+
+// The floor at this distance and direction from the bomb, or NIL without room for a player or
+// without a line of sight to the bomb. cansee is what the bomb scripts check too.
+floor_at local.bomb local.dist local.yaw local.height local.eye:
+    local.at = local.bomb.centroid + (angles_toforward ( 0 local.yaw 0 )) * local.dist
+    for (local.up = 48; local.up >= 0; local.up = local.up - 24)
+    {
+        local.top = local.at + ( 0 0 local.up )
+        local.bottom = local.at - ( 0 0 140 )
+        local.floor = trace local.top local.bottom 0 ( -18 -18 0 ) ( 18 18 4 )
+        // A start in a solid does not move. The bottom means a drop.
+        if (local.floor[2] > local.top[2] - 0.5 || local.floor[2] < local.bottom[2] + 0.5) continue
+        // Raised above small steps and slopes.
+        if (!(sighttrace (local.floor + ( 0 0 10 )) (local.floor + ( 0 0 11 )) 0 ( -15 -15 0 ) ( 15 15 local.height ))) continue
+        if (local.bomb cansee (local.floor + ( 0 0 local.eye ))) end (local.floor + ( 0 0 1 ))
+    }
+end NIL
+
+floor_goes_on local.pos local.yaw:
+    local.at = local.pos + (angles_toforward ( 0 local.yaw 0 )) * 32
+    local.floor = trace (local.at + ( 0 0 24 )) (local.at - ( 0 0 24 )) 0 ( -15 -15 0 ) ( 15 15 4 )
+    if (local.floor[2] < local.pos[2] + 20 && local.floor[2] > local.pos[2] - 20) end 1
+end 0
+
+stand_of local.bomb:
+end local.bomb.objbot_stand[local.bomb.objbot_stand_at]
+
+cover_of local.bomb local.offset:
+end local.bomb.objbot_cover[((local.bomb.objbot_cover_at + local.offset) % local.bomb.objbot_cover_count + 1)]
+
+// --- state ----------------------------------------------------------------------------------------
+
+// One pass over the players: usable bots and living humans per side, who holds each slot, and who
+// carries the explosives.
+collect:
+    for (local.s = 1; local.s <= level.objbot_fetch_slot; local.s++)
+        level.objbot_holder[local.s] = NIL
+    for (local.t = 1; local.t <= 2; local.t++)
+    {
+        level.objbot_bots[local.t] = 0
+        level.objbot_humans[local.t] = 0
+        level.objbot_used[local.t] = 0
+    }
+    level.objbot_carrier = NIL
+
+    for (local.i = 1; local.i <= $player.size; local.i++)
+    {
+        local.p = $player[local.i]
+        if (!local.p) continue
+        local.t = 0
+        if (isalive local.p && !local.p.isSpectator)
+        {
+            if (local.p.dmteam == level.objbot_team[1]) local.t = 1
+            else if (local.p.dmteam == level.objbot_team[2]) local.t = 2
+            if (local.p.has_the_bomb == 1) level.objbot_carrier = local.p
+        }
+        if (!isBot local.p)
+        {
+            if (local.t != 0) level.objbot_humans[local.t]++
+            continue
+        }
+
+        if (local.t != 0 && local.p.is_honeypot != 1 && local.p.isHoldingPosition != 1)
+        {
+            level.objbot_bots[local.t]++
+            level.objbot_bot[local.t][level.objbot_bots[local.t]] = local.p
+        }
+        else
+            local.t = 0
+        if (local.p.objbot_slot != NIL)
+        {
+            if (local.t == 0 || local.p.objbot_side != local.t)
+                waitthread release local.p
+            else
+                level.objbot_holder[local.p.objbot_slot] = local.p
+        }
+    }
+
+    for (local.t = 1; local.t <= 2; local.t++)
+    {
+        level.objbot_quota[local.t] = level.objbot_bots[local.t] / 2
+        // Half of one bot would leave the team without any objective play.
+        if (level.objbot_bots[local.t] == 1)
+            level.objbot_quota[local.t] = 1
+    }
+end
+
+// The bomb scripts do not tell when a bomb explodes: note when it goes live.
+track_bombs:
+    level.objbot_left = 0
+    for (local.n = 1; local.n <= level.objbot_count; local.n++)
+    {
+        local.bomb = level.objbot_bomb[local.n]
+        if (!local.bomb || local.bomb.exploded == 1)
+        {
+            // The explosives are gone with the bomb: nothing is left to do.
+            if (level.objbot_carry == 1)
+            {
+                level.objbot_left = 0
+                end
+            }
+            continue
+        }
+        level.objbot_left++
+
+        local.live = 0
+        if (local.bomb.live == 1) local.live = 1
+        if (local.live != local.bomb.objbot_was_live)
+        {
+            local.bomb.objbot_was_live = local.live
+            // Somebody has just used it. If a bot did, its place works: keep it.
+            local.kind = 4
+            if (local.live == 1)
+            {
+                local.kind = 1
+                local.bomb.objbot_live_at = level.time
+            }
+            local.bot = level.objbot_holder[((local.n - 1) * 6 + local.kind)]
+            if (local.bot && local.bot.bot_post == (waitthread stand_of local.bomb) && vector_within local.bot.origin local.bot.bot_post 64)
+                local.bomb.objbot_stand_good = 1
+            if (level.objbot_debug == 1)
+                println "[obj_bots] bomb " local.n " live=" local.live " bot_place=" local.bomb.objbot_stand_good " t=" level.time
+        }
+    }
+end
+
+time_left local.bomb:
+end (level.bomb_tick_time - (level.time - local.bomb.objbot_live_at))
+
+// --- orders ---------------------------------------------------------------------------------------
+
+order_attackers:
+    local.target = 0
+    if (level.objbot_carry == 1)
+        local.target = waitthread order_carrier
+    else
+    {
+        for (local.n = 1; local.n <= level.objbot_count; local.n++)
+        {
+            local.bomb = level.objbot_bomb[local.n]
+            if (local.bomb && local.bomb.exploded != 1 && local.bomb.live != 1)
+                waitthread interact 1 local.n 1 plant
+        }
+    }
+    // A bomb that is already ticking is worth more than an escort.
+    for (local.kind = 2; local.kind <= 3; local.kind++)
+        waitthread cover_all 1 local.kind 1 0
+    if (level.objbot_carry == 1 && local.target == 0) end
+    for (local.kind = 2; local.kind <= 3; local.kind++)
+        waitthread cover_all 1 local.kind 0 local.target
+end
+
+order_defenders:
+    for (local.n = 1; local.n <= level.objbot_count; local.n++)
+    {
+        local.bomb = level.objbot_bomb[local.n]
+        if (local.bomb && local.bomb.exploded != 1 && local.bomb.live == 1)
+            waitthread interact 2 local.n 4 defuse
+    }
+    waitthread cover_all 2 5 1 0
+    waitthread cover_all 2 6 1 0
+    waitthread cover_all 2 6 0 0
+    waitthread cover_all 2 5 0 0
+end
+
+// Sends a bot for the explosives, or the bot that has them to a bomb. Returns the number of the
+// bomb where the carrier goes, 0 without a carrier among the attackers.
+order_carrier:
+    level.objbot_runner = NIL
+    local.p = level.objbot_carrier
+    if (local.p)
+    {
+        // A defender who defused keeps the explosives until death.
+        if (local.p.dmteam != level.objbot_team[1]) end 0
+        if (!isBot local.p) end (waitthread nearest_bomb local.p.origin)
+        if (local.p.objbot_target == NIL) local.p.objbot_target = randomint(level.objbot_count) + 1
+        local.n = local.p.objbot_target
+        local.bomb = level.objbot_bomb[local.n]
+        if (local.p.isHoldingPosition != 1 && local.p.is_honeypot != 1 && !(waitthread banned local.p))
+            waitthread give local.p 1 ((local.n - 1) * 6 + 1) 1 plant (waitthread stand_of local.bomb) local.bomb
+        end local.n
+    }
+
+    if (!level.sd_pickup) end 0
+    if (level.time < level.objbot_fetch_at && level.objbot_humans[1] > 0) end 0
+    if (waitthread human_first 1 level.objbot_fetch_slot level.sd_pickup.origin 0) end 0
+    // They can lie where bots cannot walk. Touching them from the side is enough.
+    local.pos = level.sd_pickup.origin
+    if (level.sd_pickup.objbot_tries != NIL)
+        local.pos = local.pos + (angles_toforward ( 0 (level.sd_pickup.objbot_tries * 144) 0 )) * 36
+    local.bot = waitthread choose 1 local.pos level.objbot_fetch_slot 1
+    if (!local.bot) end 0
+    // The next trip may go to the other bomb.
+    local.bot.objbot_target = NIL
+    // bomb.scr lets no other bot take them.
+    level.objbot_runner = local.bot
+    waitthread give local.bot 1 level.objbot_fetch_slot 1 advance local.pos NIL
+end 0
+
+nearest_bomb local.pos:
+    local.best = 0
+    local.distance = 999999
+    for (local.n = 1; local.n <= level.objbot_count; local.n++)
+    {
+        local.d = vector_length (level.objbot_bomb[local.n].origin - local.pos)
+        if (local.d < local.distance)
+        {
+            local.distance = local.d
+            local.best = local.n
+        }
+    }
+end local.best
+
+// Guards at every bomb in this state, or only at bomb local.only.
+cover_all local.t local.kind local.live local.only:
+    for (local.n = 1; local.n <= level.objbot_count; local.n++)
+    {
+        if (local.only != 0 && local.n != local.only) continue
+        local.bomb = level.objbot_bomb[local.n]
+        if (!local.bomb || local.bomb.exploded == 1 || local.bomb.objbot_was_live != local.live) continue
+        // Do not keep the attackers next to their own bomb when it explodes.
+        if (local.t == 1 && local.live == 1 && (waitthread time_left local.bomb) <= 8) continue
+        waitthread fill local.t local.n local.kind guard (waitthread cover_of local.bomb local.kind)
+    }
+end
+
+interact local.t local.n local.kind local.task:
+    local.bomb = level.objbot_bomb[local.n]
+    local.slot = (local.n - 1) * 6 + local.kind
+    local.stand = waitthread stand_of local.bomb
+    // A bot that already holds USE keeps going when a human walks up.
+    local.holder = level.objbot_holder[local.slot]
+    if (!(local.holder && local.holder.useheld == 1))
+    {
+        if (waitthread human_first local.t local.slot local.stand local.bomb.live) end
+    }
+    waitthread fill local.t local.n local.kind local.task local.stand
+end
+
+// A human close to the place goes first, for 15s at most: an idle one must not block the team. Next
+// to a live bomb, only a human who holds USE counts.
+human_first local.t local.slot local.pos local.using:
+    if (!(waitthread global/feho/radio_bots.scr::human_near level.objbot_team[local.t] local.pos 160 local.using))
+    {
+        level.objbot_human_since[local.slot] = NIL
+        end 0
+    }
+    if (local.using == 1 || level.objbot_human_since[local.slot] == NIL)
+        level.objbot_human_since[local.slot] = level.time
+    if (level.time - level.objbot_human_since[local.slot] < 15) end 1
+end 0
+
+fill local.t local.n local.kind local.task local.pos:
+    if (level.objbot_used[local.t] >= level.objbot_quota[local.t]) end
+    local.slot = (local.n - 1) * 6 + local.kind
+    local.bot = waitthread choose local.t local.pos local.slot local.kind
+    if (local.bot)
+        waitthread give local.bot local.t local.slot local.kind local.task local.pos level.objbot_bomb[local.n]
+end
+
+banned local.bot:
+    if (local.bot.objbot_banned_until != NIL && level.time < local.bot.objbot_banned_until) end 1
+end 0
+
+// Sticky nearest-bot choice. A bot may be promoted from a less urgent slot (the backup replaces a
+// dead defuser) but never taken from the same job elsewhere.
+choose local.t local.pos local.slot local.kind:
+    local.current = level.objbot_holder[local.slot]
+    if (local.current && local.current.objbot_given == level.objbot_tick)
+        local.current = NIL
+    if (local.current && !(waitthread banned local.current))
+    {
+        if (local.current.useheld == 1 || level.time < local.current.objbot_reselect) end local.current
+    }
+
+    local.best = NIL
+    local.distance = 999999
+    for (local.i = 1; local.i <= level.objbot_bots[local.t]; local.i++)
+    {
+        local.b = level.objbot_bot[local.t][local.i]
+        if (!local.b || local.b.objbot_given == level.objbot_tick) continue
+        // The carrier has its own job.
+        if (local.t == 1 && local.b.has_the_bomb == 1) continue
+        if (waitthread banned local.b) continue
+        local.d = vector_length (local.b.origin - local.pos)
+        if (local.current && local.b == local.current)
+            local.d = local.d - 200     // avoid swapping two bots at similar distances
+        else if (local.b.objbot_slot != NIL && local.b.objbot_kind == local.kind)
+            continue
+        if (local.d < local.distance)
+        {
+            local.distance = local.d
+            local.best = local.b
+        }
+    }
+    if (local.best)
+    {
+        // A fuse is short: let the backup take over quickly from a pinned defuser.
+        if (local.kind == 4)
+            local.best.objbot_reselect = level.time + 3
+        else
+            local.best.objbot_reselect = level.time + 12
+    }
+end local.best
+
+// Gives or renews an order. Without progress for 12s, the bot loses it for a while, and the next
+// one tries another place. A detour does not bring it closer: moving counts too, for 40s at most.
+// local.bomb is NIL for the explosives on the ground.
+give local.bot local.t local.slot local.kind local.task local.pos local.bomb:
+    local.d = vector_length (local.bot.origin - local.pos)
+    if (local.bot.objbot_slot != local.slot || local.bot.bot_post != local.pos)
+    {
+        if (level.objbot_debug == 1)
+            println "[obj_bots] " local.task " bot=" local.bot.entnum " side=" local.t " slot=" local.slot " dist=" (int(local.d)) " t=" level.time
+        // A scripted run would beat the order: see rally.
+        if (local.bot.objbot_rally == 1) local.bot bot_stop
+        local.bot.objbot_rally = NIL
+        local.bot.objbot_slot = local.slot
+        local.bot.objbot_kind = local.kind
+        local.bot.objbot_side = local.t
+        local.bot.bot_post = local.pos      // read by bot_stuck.scr
+        local.bot.objbot_best = local.d
+        local.bot.objbot_closer = level.time
+        local.bot.objbot_progress = level.time
+        local.bot.objbot_from = local.bot.origin
+        local.bot.objbot_arrived = NIL
+        local.bot.objbot_near = NIL
+    }
+    if (local.bot.objbot_near == NIL && local.d < 300)
+        local.bot.objbot_near = level.time
+    if (local.d >= 128)
+        local.bot.objbot_arrived = NIL
+    else if (local.bot.objbot_arrived == NIL)
+        local.bot.objbot_arrived = level.time
+
+    // USE held for much longer than a plant or a defuse takes does not work from here.
+    if (local.task == guard)
+        local.busy = local.d < 128
+    else
+        local.busy = local.bot.useheld == 1 && local.bot.objbot_arrived != NIL && level.time - local.bot.objbot_arrived < 25
+    if (local.d < local.bot.objbot_best - 32)
+    {
+        local.bot.objbot_best = local.d
+        local.bot.objbot_closer = level.time
+        local.busy = 1
+    }
+    else if (level.time - local.bot.objbot_closer < 40 && !(vector_within local.bot.origin local.bot.objbot_from 200))
+    {
+        local.bot.objbot_from = local.bot.origin
+        local.busy = 1
+    }
+    // So close, and still not there: probably no way to this very place.
+    if (local.task != guard && local.bomb && local.bomb.objbot_stand_good != 1 && local.d >= 48 && local.bot.objbot_near != NIL && level.time - local.bot.objbot_near >= 12)
+    {
+        waitthread give_up local.bot local.kind local.task local.d local.bomb
+        end
+    }
+    if (local.busy)
+        local.bot.objbot_progress = level.time
+    else if (level.time - local.bot.objbot_progress >= 12)
+    {
+        waitthread give_up local.bot local.kind local.task local.d local.bomb
+        end
+    }
+
+    local.bot.objbot_given = level.objbot_tick
+    level.objbot_used[local.t]++
+    if (!local.bomb)
+        level bot_setobjective local.bot local.task local.pos local.pos
+    else if (local.kind == 5 && local.bomb.live == 1 && local.d >= 128)
+    {
+        // The engine lets a defuse order, but not a guard order, ignore distractions. Without a
+        // use target it only makes the backup run to its place.
+        level bot_setobjective local.bot defuse local.pos local.bomb.centroid
+    }
+    else if (local.task == guard)
+        level bot_setobjective local.bot guard local.pos local.bomb.centroid
+    else
+    {
+        local.trigger = $(local.bomb.trigger_name)
+        if (!local.trigger) end
+        level bot_setobjective local.bot local.task local.pos local.bomb.centroid local.trigger[1]
+        // The bomb scripts start over when somebody walks through the line of sight, and then wait
+        // for USE to be pressed again. The bot keeps holding it. No effect while they are counting.
+        if (local.d < 64 && local.bot.useheld == 1)
+            local.trigger[1] doUse local.bot
+    }
+end
+
+give_up local.bot local.kind local.task local.d local.bomb:
+    if (level.objbot_debug == 1)
+        println "[obj_bots] stuck " local.task " bot=" local.bot.entnum " dist=" (int(local.d)) " at=" local.bot.origin " t=" level.time
+    if (local.bomb)
+    {
+        if (local.task == guard)
+            local.bomb.objbot_cover_at++
+        else if (local.bomb.objbot_stand_good != 1)
+            local.bomb.objbot_stand_at = local.bomb.objbot_stand_at % local.bomb.objbot_stand_count + 1
+    }
+    else if (level.sd_pickup)
+    {
+        if (level.sd_pickup.objbot_tries == NIL) level.sd_pickup.objbot_tries = 0
+        level.sd_pickup.objbot_tries++
+    }
+    local.bot.objbot_banned_until = level.time + 20
+    // Nobody can replace the carrier.
+    if (local.bot.has_the_bomb == 1)
+        local.bot.objbot_banned_until = level.time + 3
+    waitthread release local.bot
+end
+
+release_unassigned:
+    for (local.i = 1; local.i <= $player.size; local.i++)
+    {
+        local.p = $player[local.i]
+        if (local.p && local.p.objbot_slot != NIL && local.p.objbot_given != level.objbot_tick)
+            waitthread release local.p
+    }
+end
+
+release local.bot:
+    local.bot.objbot_slot = NIL
+    local.bot.bot_post = NIL
+    if (isBot local.bot)
+        level bot_setobjective local.bot clear
+end
+
+// Everybody without an order runs to a bomb that has just been planted (obj_team4). The scripted run
+// ignores fights, and would stop the defuser from defusing.
+rally local.origin:
+    for (local.i = 1; local.i <= $player.size; local.i++)
+    {
+        local.p = $player[local.i]
+        if (!local.p || !isBot local.p || !isalive local.p || local.p.isSpectator) continue
+        if (local.p.objbot_slot != NIL || local.p.isHoldingPosition == 1 || local.p.is_honeypot == 1) continue
+        local.p.objbot_rally = 1
+        local.p bot_movenear local.origin 512
+    }
+end

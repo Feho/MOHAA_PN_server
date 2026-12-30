@@ -9,8 +9,12 @@ main local.radio:
 	self playsound pickup_bomb1
 	
 	self.has_the_bomb = 1
-	if (isBot self) end
-	
+	// A bot has no HUD. Radio mode follows its carrier by itself.
+	if (isBot self)
+	{
+		if (local.radio == 1) end
+		goto follow_carrier
+	}
 	
 	self stufftext "globalwidgetcommand dday1 shader townhallwindow"
 	self stufftext "globalwidgetcommand dday1 fgcolor 1.00 1.00 1.00 1.00"
@@ -30,6 +34,7 @@ main local.radio:
 
 	self stufftext "showmenu dday1"
 
+follow_carrier:
 
 	local.team = self.dmteam
 	local.team  = waitexec global/strings.scr::to_upper local.team  0
@@ -57,13 +62,7 @@ main local.radio:
 			if(self.dmteam != local.team || !isalive self)
 				{
 				//spawn a new trigger in original place
-				local.trigger = spawn trigger_multiple origin (self.origin + ( 0 0 20 ))
-				local.trigger model level.bomb_model
-				local.trigger show
-				local.trigger setsize ( -50 -50 0 ) ( 50 50 50 )
-				local.trigger thread global/feho/create_bomb.scr::setup_led
-				local.trigger setthread global/feho/bomb.scr::main
-				local.trigger droptofloor
+				local.trigger = waitthread global/feho/create_bomb.scr::spawn_pickup (self.origin + ( 0 0 20 ))
 				self.bomb remove
 				local.trigger playsound bomb_drop1
 				iprintlnbold ("The " + local.team1  + " dropped the bomb!")
@@ -78,13 +77,7 @@ main local.radio:
 	
 	//player left
 	//spawn a new trigger in original place
-	local.trigger = spawn trigger_multiple origin (level.bomb_emplacement + ( 0 0 20 ))
-	local.trigger model level.bomb_model
-	local.trigger show
-	local.trigger setsize ( -50 -50 0 ) ( 50 50 50 )
-	local.trigger thread global/feho/create_bomb.scr::setup_led
-	local.trigger setthread global/feho/bomb.scr::main
-	local.trigger droptofloor
+	local.trigger = waitthread global/feho/create_bomb.scr::spawn_pickup (level.bomb_emplacement + ( 0 0 20 ))
 	local.trigger playsound bomb_drop1
 	iprintlnbold ("The " + local.team1  + " dropped the bomb!")
 	

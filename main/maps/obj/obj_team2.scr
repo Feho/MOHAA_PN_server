@@ -71,6 +71,9 @@ setcvar "timelimit" "14"
 		
 		thread allies_win_bomb
 		$v2_explode thread axis_win_timer
+
+		// obj_dm.scr: no explosives to carry
+		exec global/feho/obj_bots.scr 0 $v2_explode $ctrlroom_explode
 		
 //		thread objectives_setup
 end

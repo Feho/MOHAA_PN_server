@@ -83,6 +83,8 @@ setcvar "timelimit" "14"
 	$bridge_bomb thread axis_win_bomb
 	$bridge_bomb thread allied_win_timer
 
+	exec global/feho/obj_bots.scr 1 $bridge_bomb $bridge_bomb2
+
 	// thread objectives_setup
 	
 end
@@ -91,7 +93,7 @@ bomb_planted local.origin local.planting_team:
 
 	for (local.i = 1; local.i <= 3; local.i++)
 	{
-		$player bot_movenear local.origin 512
+		waitthread global/feho/obj_bots.scr::rally local.origin
 		wait 7
 	}
 
