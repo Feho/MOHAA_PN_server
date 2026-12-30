@@ -98,23 +98,19 @@ end
 // Nothing sticks out; the last wall ends under the pavement of the next road.
 add_kerb:
     for (local.i = 0; local.i < 7; local.i++)
-    {
-        local.wall = spawn script_object model "*235"
-        local.wall.origin = ( -81 -1836 304 ) + ( 320 0 0 ) * local.i
-        local.wall.angles = ( 0 90 0 )
-    }
+        waitthread add_kerb_wall (( -81 -1836 304 ) + ( 320 0 0 ) * local.i)
 
     // The same for the pavement along the river (y -80, x -3032 to -560), where one saw the
     // river. The last wall overlaps the one before: keep it 0.1 behind.
-    for (local.i = 0; local.i < 8; local.i++)
-    {
-        local.wall = spawn script_object model "*235"
-        if (local.i == 7)
-            local.wall.origin = ( -721 -75.9 304 )
-        else
-            local.wall.origin = ( -2873 -76 304 ) + ( 320 0 0 ) * local.i
-        local.wall.angles = ( 0 90 0 )
-    }
+    for (local.i = 0; local.i < 7; local.i++)
+        waitthread add_kerb_wall (( -2873 -76 304 ) + ( 320 0 0 ) * local.i)
+    waitthread add_kerb_wall ( -721 -75.9 304 )
+end
+
+add_kerb_wall local.origin:
+    local.wall = spawn script_object model "*235"
+    local.wall.origin = local.origin
+    local.wall.angles = ( 0 90 0 )
 end
 
 // The copy must stay solid: clients only draw a brush model when its entity is solid.

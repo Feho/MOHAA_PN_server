@@ -21,7 +21,6 @@
 #include <cstring>
 #include <fstream>
 #include <map>
-#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -60,9 +59,16 @@ T rd(size_t o) {
     memcpy(&t, &D[o], sizeof t);
     return t;
 }
+struct Rnd {
+    unsigned s;
+    float operator()() {
+        s = s * 1664525u + 1013904223u;
+        return ((s >> 8) & 0xffffff) / 16777216.f;
+    }
+};
 struct Sh {
     string n;
-    int f, c;
+    int f;
     V alb;
     bool skip, sky;
 };
@@ -214,6 +220,10 @@ struct Hit {
     int tri;
     float u, v;
 };
+bool backface(const Tri& t, V d) {
+    V n = t.a.n + t.b.n + t.c.n;
+    return dot(n, d) > .02f;
+}
 Hit cast(V o, V d, float mx = 1e9) {
     Hit h{mx, -1, 0, 0};
     V iv{1 / (d.x == 0 ? 1e-9f : d.x), 1 / (d.y == 0 ? 1e-9f : d.y), 1 / (d.z == 0 ? 1e-9f : d.z)};
@@ -243,7 +253,7 @@ Hit cast(V o, V d, float mx = 1e9) {
             V w = cross(s, t.e1);
             float v = dot(d, w) * r;
             if (v < 0 || u + v > 1) continue;
-            if (CULL && t.lm >= 0 && dot(t.a.n + t.b.n + t.c.n, d) > .02f) continue;
+            if (CULL && t.lm >= 0 && backface(t, d)) continue;
             float x = dot(t.e2, w) * r;
             if (x > .05f && x < h.t) h = {x, I[i], u, v};
         }
@@ -280,10 +290,6 @@ void axes(float pi, float ya, V& f, V& r, V& u) {
     r = {sinf(ya), -cosf(ya), 0};
     u = cross(r, f);
 }
-bool backface(const Tri& t, V d) {
-    V n = t.a.n + t.b.n + t.c.n;
-    return dot(n, d) > .02f;
-}
 // share of the view (80 deg) whose first surface is seen from behind: the camera is in or behind a shell
 float behind(V p, float pi, float ya) {
     bool k0 = CULL;
@@ -319,7 +325,6 @@ int main(int c, char** v) {
         s.n = (char*)&D[o];
         for (char& k : s.n) k = tolower(k);
         s.f = rd<int>(o + 64);
-        s.c = rd<int>(o + 68);
         auto h = [&](const char* k) { return s.n.find(k) != string::npos; };
         s.sky = (s.f & 4) || h("sky");
         s.skip = !s.sky && ((s.f & 0x80) || h("textures/common/") || h("clip") || h("trigger") ||
@@ -395,6 +400,7 @@ int main(int c, char** v) {
     for (size_t i = 0; i < I.size(); i++) I[i] = i;
     build(0, T.size());
     float fog = atof(v[3]);
+    auto arg = [&](int i) { return V{(float)atof(v[i]), (float)atof(v[i + 1]), (float)atof(v[i + 2])}; };
     if (!strcmp(v[2], "skipped")) {
         map<string, int> m;
         for (int k = 0; k < L[3][1] / 108; k++) {
@@ -406,8 +412,7 @@ int main(int c, char** v) {
         return 0;
     }
     if (!strcmp(v[2], "check")) {
-        V a{(float)atof(v[4]), (float)atof(v[5]), (float)atof(v[6])},
-            b{(float)atof(v[7]), (float)atof(v[8]), (float)atof(v[9])};
+        V a = arg(4), b = arg(7);
         int bad = 0;
         float mn = 1e9;
         for (int i = 0; i <= 48; i++) {
@@ -435,16 +440,16 @@ int main(int c, char** v) {
     }
     if (!strcmp(v[2], "render")) {
         CULL = true;
-        V fc{(float)atof(v[4]), (float)atof(v[5]), (float)atof(v[6])};
+        V fc = arg(4);
         int W = atoi(v[7]), H = atoi(v[8]);
         float fov = atof(v[9]);
-        V p{(float)atof(v[11]), (float)atof(v[12]), (float)atof(v[13])};
+        V p = arg(11);
         V f, r, u;
         axes(atof(v[14]), atof(v[15]), f, r, u);
         V p0 = p, p1 = p;
         int nf = 1;
         if (c > 19) {
-            p1 = {(float)atof(v[16]), (float)atof(v[17]), (float)atof(v[18])};
+            p1 = arg(16);
             nf = atoi(v[19]);
         }
         FILE* o = fopen(v[10], "wb");
@@ -455,7 +460,6 @@ int main(int c, char** v) {
             atomic<int> row{0};
             vector<thread> th;
             float k = tanf(fov * M_PI / 360);
-            // markers for static models (geometry not in this pak)
             for (int q = 0; q < 4; q++)
                 th.emplace_back([&] {
                     CULL = true;
@@ -507,7 +511,6 @@ int main(int c, char** v) {
                                         V a = shs[t.sh].alb;
                                         c = {a.x * l.x * 2.2f * sd, a.y * l.y * 2.2f * sd,
                                              a.z * l.z * 2.2f * sd};
-                                        if (backface(t, d) && !(shs[t.sh].c & 0)) c = c;
                                         if (fog > 0) {
                                             float q = min(1.f, h.t / fog);
                                             c = c * (1 - q) + fc * q;
@@ -533,15 +536,14 @@ int main(int c, char** v) {
         return 0;
     }
     if (!strcmp(v[2], "behind")) {
-        V a{(float)atof(v[4]), (float)atof(v[5]), (float)atof(v[6])},
-            b{(float)atof(v[7]), (float)atof(v[8]), (float)atof(v[9])};
+        V a = arg(4), b = arg(7);
         float m = 0;
         for (int i = 0; i <= 8; i++) m = max(m, behind(a + (b - a) * (i / 8.f), atof(v[10]), atof(v[11])));
         printf("behind=%.1f%%\n", m * 100);
         return 0;
     }
     if (!strcmp(v[2], "top")) {
-        V p{(float)atof(v[4]), (float)atof(v[5]), (float)atof(v[6])};
+        V p = arg(4);
         Hit h = cast(p, {0, 0, -1});
         printf("z=%.0f %s\n", p.z - h.t, h.tri < 0 ? "none" : shs[T[h.tri].sh].n.c_str());
         return 0;
@@ -562,11 +564,7 @@ int main(int c, char** v) {
         vector<thread> th;
         for (int q = 0; q < 4; q++)
             th.emplace_back([&, q] {
-                unsigned s = 99 + q * 77;
-                auto rnd = [&] {
-                    s = s * 1664525u + 1013904223u;
-                    return ((s >> 8) & 0xffffff) / 16777216.f;
-                };
+                Rnd rnd{unsigned(99 + q * 77)};
                 for (int it = 0; it < 60000; it++) {
                     float an = rnd() * 6.2832f, d = 300 + rnd() * (sep * 1.1f + 900);
                     V p = mid + V{cosf(an) * d, sinf(an) * d, 60 + rnd() * 900};
@@ -659,23 +657,17 @@ int main(int c, char** v) {
         float s;
         V a, b;
         float pi, ya;
-        float sky, nearf, med, back;
+        float sky, nearf, med;
         int tgt;
     };
     vector<C> R;
-    mutex* mm = nullptr;
-    (void)mm;
     vector<C> loc[4];
     vector<thread> th;
     const int NP = 5000;
     for (int q = 0; q < 4; q++)
         th.emplace_back([&, q] {
             CULL = true;
-            unsigned s = 1234 + q * 77;
-            auto rnd = [&] {
-                s = s * 1664525u + 1013904223u;
-                return ((s >> 8) & 0xffffff) / 16777216.f;
-            };
+            Rnd rnd{unsigned(1234 + q * 77)};
             for (int it = 0; it < NP / 4; it++) {
                 int ti = -1;
                 V p;
@@ -717,7 +709,6 @@ int main(int c, char** v) {
                         }
                     }
                     if (!ok) continue;
-                    if (behind(a, pi, ya) > .01f || behind(b, pi, ya) > .01f) continue;
                     struct Ev {
                         float sc, sky, nf, med;
                         bool ok;
@@ -781,8 +772,9 @@ int main(int c, char** v) {
                     if (!ea.ok) continue;
                     Ev eb = eval(b);
                     if (!eb.ok) continue;
+                    if (behind(a, pi, ya) > .01f || behind(b, pi, ya) > .01f) continue;
                     float sc = min({m.sc, ea.sc, eb.sc}), skf = m.sky, nf = max(ea.nf, eb.nf), med = m.med;
-                    loc[q].push_back({ti >= 0 ? 'T' : 'S', sc, a, b, pi, ya, skf, nf, med, 0.f, ti});
+                    loc[q].push_back({ti >= 0 ? 'T' : 'S', sc, a, b, pi, ya, skf, nf, med, ti});
                 }
             }
         });

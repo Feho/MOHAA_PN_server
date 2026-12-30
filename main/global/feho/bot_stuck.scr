@@ -98,16 +98,8 @@ check_bots:
         if (!local.bot || !isBot local.bot)
             continue
 
-        if (!isalive local.bot || local.bot.isSpectator || local.bot.isHoldingPosition)
-        {
-            local.bot.bot_stuck_anchor = NIL
-            local.bot.bot_stuck_since = NIL
-            continue
-        }
-
-        // A bot at the post of its Rush order is told to stand there. rush_bots.scr drops the
-        // order of one that should be doing something else.
-        if (local.bot.rushbot_slot != NIL && vector_within local.bot.origin local.bot.rushbot_pos 128)
+        // bot_post: where a script (rush_bots.scr) told the bot to stand, NIL without an order.
+        if (!isalive local.bot || local.bot.isSpectator || local.bot.isHoldingPosition || (local.bot.bot_post != NIL && vector_within local.bot.origin local.bot.bot_post 128))
         {
             local.bot.bot_stuck_anchor = NIL
             local.bot.bot_stuck_since = NIL

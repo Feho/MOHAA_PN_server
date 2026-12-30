@@ -124,8 +124,6 @@ start_sector local.sector:
         // From the bridge itself the defenders are back too fast to be beaten.
         waitthread toggle "X" 1 15 0
         waitthread toggle "Y" 1 10 1
-        // Closes the south end of the bridge until now.
-        $tankclip notsolid
     }
     else if (local.sector == 3)
     {
@@ -136,6 +134,10 @@ start_sector local.sector:
         // On the open quay: half of those who spawned there were shot within 8 s.
         waitthread toggle "XX" 12 13 0
     }
+
+    // Closes the south end of the bridge until sector 2.
+    if (local.sector >= 2)
+        $tankclip notsolid
 end
 
 // Static copy of the gun: the usable one is removed by the map script.
@@ -172,8 +174,12 @@ end
 
 // For show only: the gun's collision is gone, as before.
 flak_destroyed:
-    local.burnt = spawn script_model model "models/statweapons/flak88_d.tik" origin ( -292 -156 392 )
-    local.burnt.angles = ( 0 90 0 )
+    waitthread spawn_wreck "models/statweapons/flak88_d.tik" ( -292 -156 392 ) ( 0 90 0 )
+end
+
+spawn_wreck local.model local.origin local.angles:
+    local.burnt = spawn script_model model local.model origin local.origin
+    local.burnt.angles = local.angles
     local.burnt notsolid
     local.burnt anim idle
 end
@@ -305,8 +311,5 @@ wreck_tiger:
     local.origin = $tigger2.origin - ( 0 0 11 )
     local.angles = $tigger2.angles
     $tigger2 remove
-    local.burnt = spawn script_model model "models/vehicles/tigertank_d.tik" origin local.origin
-    local.burnt.angles = local.angles
-    local.burnt notsolid
-    local.burnt anim idle
+    waitthread spawn_wreck "models/vehicles/tigertank_d.tik" local.origin local.angles
 end

@@ -257,8 +257,9 @@ def film(args):
 
 # --- logs -----------------------------------------------------------------------------------------
 
-Player = collections.namedtuple("Player", "team alive at bot")
-Round = collections.namedtuple("Round", "text states players kills spawns")
+Player = collections.namedtuple("Player", "team alive at")
+Kill = collections.namedtuple("Kill", "at team mod")
+Round = collections.namedtuple("Round", "text states players kills")
 
 
 def load(path):
@@ -266,21 +267,19 @@ def load(path):
     text = Path(path).read_text(errors="replace")
     over = re.search(r"(?m)^\[rush\] over winner=\w+.*\n", text)
     text = text[:over.end()] if over else text
-    states, players, kills, spawns = [], collections.defaultdict(dict), [], []
+    states, players, kills = [], collections.defaultdict(dict), []
     for line in text.splitlines():
         a = line.split()
         try:
             if line.startswith("[S] "):
                 states.append((float(a[1]), a[2], int(a[3])))
             elif line.startswith("[P] "):
-                players[float(a[1])][int(a[2])] = Player(a[3], a[4] == "1", tuple(map(int, a[5:8])), a[10] == "bot1")
+                players[float(a[1])][int(a[2])] = Player(a[3], a[4] == "1", tuple(map(int, a[5:8])))
             elif line.startswith("[K] "):
-                kills.append((float(a[1]), int(a[2]), a[3], tuple(map(int, a[4:7])), a[-1]))
-            elif line.startswith("[N] "):
-                spawns.append((float(a[1]), int(a[2]), a[3]))
+                kills.append(Kill(float(a[1]), a[3], a[-1]))
         except (ValueError, IndexError):
             continue  # two console lines mixed up
-    return Round(text, states, players, kills, spawns)
+    return Round(text, states, players, kills)
 
 
 def events(text):
@@ -336,7 +335,7 @@ def report(label, name):
         for event, at in seen:
             if event == "exploded":
                 blast["explosions"] += 1
-                blast.update(k[2] for k in r.kills if abs(k[0] - at) < 1.5 and k[4] == "9")
+                blast.update(k.team for k in r.kills if abs(k.at - at) < 1.5 and k.mod == "9")
         for sector in sorted({s for _, phase, s in r.states if phase == "live"}):
             times = [t for t, phase, s in r.states if phase == "live" and s == sector]
             inside = lambda t: times[0] <= t <= times[-1] + 1
@@ -347,7 +346,7 @@ def report(label, name):
             add("minutes", minutes)
             add("bombs armed per 10 min", 10 * sum(e == "armed" and inside(t) for e, t in seen) / minutes)
             for team in ("allies", "axis"):
-                add(f"{team} deaths per min", sum(k[2] == team and inside(k[0]) for k in r.kills) / minutes)
+                add(f"{team} deaths per min", sum(k.team == team and inside(k.at) for k in r.kills) / minutes)
                 if where.get(sector):
                     away = [min(math.dist(p.at, o) for o in where[sector]) for t in times
                             for p in r.players.get(t, {}).values() if p.alive and p.team == team]
@@ -366,7 +365,7 @@ def report(label, name):
 
 
 def compare(args):
-    reports = [report(label, args.map) for label in args.labels]
+    reports = [report(label, Path(args.map).name) for label in args.labels]
     keys = list(collections.OrderedDict.fromkeys(k for rows, _ in reports for k in rows))
     keys.sort(key=lambda k: k[:2] if re.match(r"s\d ", k) else "")
     widths = [max(map(len, [label, *rows.values()])) + 3 for label, (rows, _) in zip(args.labels, reports)]

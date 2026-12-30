@@ -1,6 +1,6 @@
 // Test bench only: bench.py copies this into a throwaway server home and has the map script
 // exec it. It prints one [S] line and one [P] line per player each second, plus spawns [N] and
-// deaths [K]. The parser is in bench.py (load).
+// deaths [K]. The parser is in bench.py (load); [N] is only there to be read.
 main:
     if (level.bench == 1)
         end
@@ -62,9 +62,6 @@ open_sector:
     local.to = int(getcvar "bench_sector")
     while (level.rush_phase != "live")
         wait 1
-    // m5l3: sector 2 opens the bridge.
-    if ($tankclip)
-        $tankclip notsolid
     level.rush_sector = local.to - 1
     thread global/feho/rush.scr::advance_sector
 end

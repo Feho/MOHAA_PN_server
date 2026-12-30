@@ -97,7 +97,7 @@ collect:
         if (local.p.rushbot_slot != NIL)
         {
             if (level.rushbot_debug == 1 && local.t == 0)
-                println "[rush_bots] died bot=" local.p.entnum " side=" local.p.rushbot_side " kind=" local.p.rushbot_kind " dist=" (int(vector_length(local.p.origin - local.p.rushbot_pos))) " t=" level.time
+                println "[rush_bots] died bot=" local.p.entnum " side=" local.p.rushbot_side " kind=" local.p.rushbot_kind " dist=" (int(vector_length(local.p.origin - local.p.bot_post))) " t=" level.time
             if (local.t == 0 || local.p.rushbot_side != local.t || local.p.isHoldingPosition == 1 || local.p.rushbot_moving == 1)
                 waitthread release local.p
             else
@@ -211,14 +211,14 @@ fill local.t local.n local.kind local.task local.pos:
     if (!local.bot) end
 
     local.d = vector_length (local.bot.origin - local.pos)
-    if (local.bot.rushbot_slot != local.slot || local.bot.rushbot_pos != local.pos)
+    if (local.bot.rushbot_slot != local.slot || local.bot.bot_post != local.pos)
     {
         if (level.rushbot_debug == 1)
             println "[rush_bots] " local.obj.id " " local.task " bot=" local.bot.entnum " side=" local.t " dist=" (int(local.d)) " t=" level.time
         local.bot.rushbot_slot = local.slot
         local.bot.rushbot_kind = local.kind
         local.bot.rushbot_side = local.t
-        local.bot.rushbot_pos = local.pos
+        local.bot.bot_post = local.pos
         local.bot.rushbot_best = local.d
         local.bot.rushbot_progress = level.time
         local.bot.rushbot_from = local.bot.origin
@@ -439,7 +439,10 @@ rate_way local.from local.to:
         for (local.i = 1; local.i <= 4; local.i++)
         {
             if (local.near > 0 && vector_within (local.from + (local.to - local.from) * (local.i * 0.2)) local.obj.rush_front local.near)
+            {
                 local.rate = 1
+                break
+            }
         }
     }
 end local.rate
@@ -461,22 +464,19 @@ leave_blast local.bot local.obj local.n:
             local.status = local.bot bot_commandstatus local.id
         // Death and respawn, or a newer scripted move.
         if (local.status == "cancelled" || local.status == "superseded") break
-        if (!(vector_within local.bot.origin local.obj.rush_front (local.obj.rush_radius + 120)))
+        if (local.status != "running" && local.held == 0)
         {
-            // Out: wait there, still shooting. Its own AI would soon walk back to the bomb.
-            if (local.status != "running" && local.held == 0)
+            local.out = !(vector_within local.bot.origin local.obj.rush_front (local.obj.rush_radius + 120))
+            if (!local.out)
             {
-                local.held = 1
-                local.bot bot_holdposition 1
+                // At a second try, the last move failed or stopped short.
+                local.try++
+                local.pos = waitthread way_out local.bot local.obj local.n local.pos
             }
-        }
-        else if (local.status != "running" && local.held == 0)
-        {
-            // At a second try, the last move failed or stopped short.
-            local.try++
-            local.pos = waitthread way_out local.bot local.obj local.n local.pos
-            if (local.pos == NIL)
+            if (local.out || local.pos == NIL)
             {
+                // Out, or no way out: wait there, still shooting. Its own AI would soon walk
+                // back to the bomb.
                 local.held = 1
                 local.bot bot_holdposition 1
             }
@@ -515,9 +515,10 @@ way_out local.bot local.obj local.n local.failed:
         local.b = level.rushbot_bot[1][local.i]
         if (!local.b || local.b.rushbot_safe == NIL || local.b.rushbot_safe[local.n] == NIL) continue
         local.pos = local.b.rushbot_safe[local.n]
+        local.d = vector_length (local.pos - local.bot.origin)
+        if (local.d >= local.distance) continue
         local.rate = waitthread rate_way local.bot.origin local.pos
         if (local.rate == 0) continue
-        local.d = vector_length (local.pos - local.bot.origin)
         if (local.rate == 1)
             local.d = local.d + 5000
         // The same one again is still better than a run across the blast.
@@ -550,6 +551,7 @@ end
 
 release local.bot:
     local.bot.rushbot_slot = NIL
+    local.bot.bot_post = NIL
     if (isBot local.bot)
         level bot_setobjective local.bot clear
 end

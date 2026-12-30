@@ -10,6 +10,7 @@ watcher := "tools/cheat_watcher.py"
 watcher_screen := "mohaa_watcher"
 watcher_audit := "~/.openmohaa/main/anticheat/watcher_audit.log"
 scrcheck := "tools/scrcheck/scrcheck"
+bench_dir := env_var_or_default("BENCH_DIR", home_directory() + "/.cache/mohaa-bench")
 
 # list available recipes
 default:
@@ -231,9 +232,9 @@ film map="m5l3" *args="":
 
 # render or probe a map file without the game:  just bspview <map.bsp> render ...   (usage in tools/testbench/bspview.cpp)
 bspview *args="":
-    @mkdir -p ~/.cache/mohaa-bench
-    @[ ~/.cache/mohaa-bench/bspview -nt tools/testbench/bspview.cpp ] || g++ -O3 -march=native -std=c++17 -pthread tools/testbench/bspview.cpp -o ~/.cache/mohaa-bench/bspview
-    @~/.cache/mohaa-bench/bspview {{args}}
+    @mkdir -p "{{bench_dir}}"
+    @[ "{{bench_dir}}"/bspview -nt tools/testbench/bspview.cpp ] || g++ -O3 -march=native -std=c++17 -pthread tools/testbench/bspview.cpp -o "{{bench_dir}}"/bspview
+    @"{{bench_dir}}"/bspview {{args}}
 
 # --- live map (top-down player positions in the browser) ---
 
