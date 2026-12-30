@@ -129,7 +129,7 @@ to dead players. They are the entries of `level.scene_view` whose `sector` match
 A preset can set `level.rush_defended_hook` and `level.rush_conquered_hook` (unquoted script labels).
 `end_rush` calls the one of the winning side before it closes the round, which it does when the hook
 returns. `rush_ending.scr` has the helpers: `show_all` films it for every player if `scene_ending` is `1`,
-`blast`, `fire` and `fly_by` are effects without damage. Only m5l3 has endings, about 9 s long.
+`blast` and `fire` are effects without damage. Only m5l3 has endings, about 9 s long.
 
 - `show_all` needs our `game.so`: the last argument of `startscenecamera` makes it take over living
   players too, who then can't act nor be hurt. The last view stays behind the scores.
