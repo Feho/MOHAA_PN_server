@@ -445,6 +445,8 @@ aliascache explode_plane3 sound/weapons/explo/Explo_MetalMed3.wav soundparms 1.2
 aliascache explode_plane4 sound/weapons/explo/Explo_MetalMed4.wav soundparms 1.2 0.2 0.8 0.2 2500 8000 weapon loaded maps "m1l3a m1l3b "
 aliascache explode_plane5 sound/weapons/explo/Explo_MetalMed5.wav soundparms 1.2 0.2 0.8 0.2 2500 8000 weapon loaded maps "m1l3a m1l3b "
 aliascache m5l1a_plane sound/vehicle/m5_plane_sequence.wav soundparms 1.0 0.0 1.0 0.0 1000 8000 weapon loaded maps "m5l1a "
+// Rush, end of the round (global/feho/rush_ending.scr). Not M1_PlaneBy.wav: it is missing from Pak0-Pak5.
+alias rush_fly_by sound/vehicle/plane1.wav soundparms 1.5 0.0 1.0 0.0 3000 12000 item loaded maps "m5l3"
 
 alias m2l3_train_approach sound/vehicle/veh_train_m2l3_approach.wav soundparms 1.3 0.0 1.0 0.0 5000 6000 auto streamed maps "m2l3"
 aliascache m6l2b_first_train sound/vehicle/veh_train_m6l2b_01.wav soundparms 1.5 0.0 1.0 0.0 5000 6000 auto loaded maps "m6l2b"

@@ -48,11 +48,18 @@ fly_by local.from local.to local.speed:
     local.plane notsolid
     local.plane.angles = vector_toangles (local.to - local.from)
     local.plane speed local.speed
-    local.plane playsound m1l3b_stuka_strafing_run
     local.plane moveto local.to
     local.plane waitmove
     if (local.plane)
         local.plane remove
+end
+
+// The noise of fighters passing at local.origin, loudest 1 to 2 s after the call. It outlasts the
+// planes, so it has its own entity.
+fly_by_sound local.origin:
+    local.speaker = spawn script_origin origin local.origin
+    local.speaker playsound rush_fly_by
+    thread remove_later local.speaker 10
 end
 
 remove_later local.ent local.seconds:

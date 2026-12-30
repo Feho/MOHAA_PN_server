@@ -292,7 +292,9 @@ take_south_bank:
     thread global/feho/rush_ending.scr::blast ( -960 -560 560 ) 2
     earthquake 1.5 10 0 1
     thread global/feho/rush_ending.scr::fire ( -292 -156 420 ) 1.5
-    wait 1
+    wait 0.4
+    thread global/feho/rush_ending.scr::fly_by_sound ( -640 400 1200 )
+    wait 0.6
 
     // Across the view, from the left, and climbing: straight ahead they would seem to
     // dive into the houses.
