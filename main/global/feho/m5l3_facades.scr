@@ -1,4 +1,4 @@
-// Fills the undrawn walls and the undrawn kerb of m5l3's south bank.
+// Fills the undrawn walls, kerb and river parapet of m5l3's south bank.
 //
 // The houses there were only meant to be seen from the river, so their south walls and
 // roof slopes are solid but not drawn. The same brush model, turned by 180 degrees about
@@ -35,6 +35,45 @@ main:
     // symmetrical, and a turned copy leaves pieces of roof hanging over the river side.
 
     waitthread add_kerb
+
+    // The parapet along the river, from west to east. Its side facing the houses is not
+    // drawn: under the coping one saw the river.
+    waitthread add_parapet "*142" 284 ( -3012 12 376 ) 0 1972
+    // between the detonator platform and the bridge
+    waitthread add_parapet "*20" 128 ( -832 12 400 ) 0 216
+    waitthread add_parapet "*142" 284 ( -184 12 376 ) 0 1784
+    waitthread add_parapet "*142" 284 ( 1593.8 13.7 376 ) -31.27 1698
+end
+
+// Puts whole parapet pieces of the bridge (coping and both sides drawn) over the parapet that
+// starts at local.start (middle of its width) and runs local.length towards local.yaw.
+// The pieces stick out 0.5 on the side of the houses and 0.25 above, to hide the old coping
+// without flickering; the river side stays inside the old wall.
+add_parapet local.model local.size local.start local.yaw local.length:
+    local.dir = angles_toforward ( 0 local.yaw 0 )
+    local.left = angles_toleft ( 0 local.yaw 0 )
+    // the models run along their Y axis
+    local.facing = local.yaw + 90
+    local.last = local.length - local.size / 2.0
+    local.at = local.size / 2.0
+    local.done = 0
+    while (local.done == 0)
+    {
+        local.out = 0.5
+        local.up = 0.25
+        if (local.at >= local.last)
+        {
+            // The last piece overlaps the one before: keep it just behind.
+            local.at = local.last
+            local.out = 0.25
+            local.up = 0.12
+            local.done = 1
+        }
+        local.wall = spawn script_object model local.model
+        local.wall.origin = local.start + local.dir * local.at - local.left * local.out + ( 0 0 1 ) * local.up
+        local.wall.angles = ( 0 local.facing 0 )
+        local.at += local.size
+    }
 end
 
 // The south edge of the pavement north of the road (y -1840, x -240 to 1816) is not drawn
