@@ -2,12 +2,12 @@
 Round ending
 
 Shown to everyone when a ticket round is won, before the engine closes it: a slow
-camera move over the battlefield while a barrage falls on it, from the back of the
-view to the front, with the winner and how the round was won.
+camera move over the map with smoke rising far away, distant guns, the winner and how
+the round was won. Quiet on purpose: those who are left walk through the view.
 
 The view is one of those of scene_presets/, loaded by scene_tour.scr: the one that
-looks at the place of the last death if there is one, else any. The shells are for
-show only and hurt nobody. A map without a preset ends as before.
+looks at the place of the last death if there is one, else any. A map without a
+preset ends as before.
 
 tickets.scr calls ready, then play from its own thread. Rush has its own endings,
 see rush_ending.scr.
@@ -24,16 +24,12 @@ main:
     if (int(getcvar "scene_ending") <= 0)
         end
 
-    // explode_bridge, the sound of the model, only exists on a few maps
+    // Slowed down, a blast heard from indoors sounds like guns behind the hills
     local.master = spawn ScriptMaster
-    local.master aliascache ending_shell1 sound/weapons/explo/Exp_LeadIn_08.wav soundparms 0.8 0.2 0.9 0.2 10000 10000 local loaded maps "m dm obj"
-    local.master aliascache ending_blast1 sound/weapons/explo/Explo_StoneLarge1.wav soundparms 0.8 0.2 0.8 0.3 10000 10000 local loaded maps "m dm obj"
-    local.master aliascache ending_blast2 sound/weapons/explo/Explo_StoneLarge2.wav soundparms 0.8 0.2 0.8 0.3 10000 10000 local loaded maps "m dm obj"
-    local.master aliascache ending_blast3 sound/weapons/explo/Explo_StoneMed1.wav soundparms 0.8 0.2 0.8 0.3 10000 10000 local loaded maps "m dm obj"
+    local.master aliascache ending_guns1 sound/weapons/explo/Exp_Interior_01.wav soundparms 0.4 0.1 0.5 0.1 10000 10000 local loaded maps "m dm obj"
+    local.master aliascache ending_guns2 sound/weapons/explo/Exp_Interior_03.wav soundparms 0.4 0.1 0.5 0.1 10000 10000 local loaded maps "m dm obj"
 
-    cache models/animate/explosion_bridge.tik
-    cache models/animate/fx_mortar_dirt.tik
-    cache models/emitters/fireandsmoke.tik
+    cache models/emitters/plane_smoke.tik
 
     waitthread hide_text
     event_subscribe "player_killed" event_player_killed
@@ -58,33 +54,26 @@ end 1
 // local.reason: "eliminated" or "time"
 play local.winner local.reason:
     local.view = waitthread choose_view
-    if (local.view == 0)
-    {
-        println "[ending] no view with room for the shells"
-        end
-    }
+    waitthread find_smoke local.view
+    println ("[ending] winner=" + local.winner + " reason=" + local.reason + " view=" + local.view + " smoke=" + level.ending_smoke_count + " t=" + level.time)
 
-    println ("[ending] winner=" + local.winner + " reason=" + local.reason + " view=" + local.view + " shells=" + level.ending_shell_count + " t=" + level.time)
+    // A moment to take in the last kill, while the smoke gets some height
+    for (local.i = 1; local.i <= level.ending_smoke_count; local.i++)
+        waitthread smoke level.ending_smoke[local.i]
+    wait 1.5
 
     waitthread global/feho/rush_ending.scr::show_all level.scene_view[local.view]["start"] level.scene_view[local.view]["end"] level.scene_view[local.view]["angles"] 9
-    waitthread play_sound ending_shell1
-    wait 0.8
 
     // The bars and the last stand line of tickets.scr
     for (local.i = 240; local.i <= 248; local.i++)
         huddraw_alpha local.i 0
 
-    // The farthest shell first
-    for (local.i = 1; local.i <= level.ending_shell_count; local.i++)
-    {
-        thread shell (waitthread take_farthest) (local.i == level.ending_shell_count)
-        if (local.i == 2)
-            waitthread show_text local.winner local.reason
-        wait (0.45 + randomfloat 0.4)
-    }
+    wait 0.8
+    thread distant_guns
+    waitthread show_text local.winner local.reason
 
-    // Time to see the smoke rise. The scores come two seconds after the scene.
-    wait 1.5
+    // The scores come two seconds after the scene
+    wait 4.5
     thread hide_text_later 1.8
     println ("[ending] over t=" + level.time)
 end
@@ -92,25 +81,13 @@ end
 // ------------------------------------------------------------------- view
 
 choose_view:
-    local.first = randomint(level.scene_view_count) + 1
+    local.view = randomint(level.scene_view_count) + 1
     for (local.i = 1; local.i <= level.scene_view_count; local.i++)
     {
         if (waitthread sees_spot local.i)
-            local.first = local.i
+            local.view = local.i
     }
-
-    // Narrow views only take two or three shells: use them when there is no better one
-    for (local.least = 5; local.least >= 3; local.least -= 2)
-    {
-        for (local.i = 0; local.i < level.scene_view_count; local.i++)
-        {
-            local.view = (local.first + local.i - 1) % level.scene_view_count + 1
-            waitthread find_shells local.view
-            if (level.ending_shell_count >= local.least)
-                end local.view
-        }
-    }
-end 0
+end local.view
 
 sees_spot local.view:
     if (level.ending_spot == NIL)
@@ -130,83 +107,75 @@ sees_spot local.view:
     local.hit = trace local.eye (level.ending_spot + ( 0 0 60 )) 0
 end (vector_length (local.hit - local.eye) > local.distance - 60)
 
-// Up to 8 places under the open sky, that the camera sees, away from each other
-find_shells local.view:
-    level.ending_shell_count = 0
+// ------------------------------------------------------------------ effects
+
+// The two farthest places under the open sky that the camera sees, with nobody near.
+// None on a map with short views.
+find_smoke local.view:
+    level.ending_smoke_count = 0
     local.eye = level.scene_view[local.view]["start"]
     local.angles = level.scene_view[local.view]["angles"]
 
-    if (waitthread sees_spot local.view)
-        waitthread add_shell local.eye level.ending_spot
-
-    for (local.n = 0; local.n < 60 && level.ending_shell_count < 8; local.n++)
+    for (local.pass = 1; local.pass <= 2; local.pass++)
     {
-        local.pitch = local.angles[0] - 4 + randomfloat 22
-        local.yaw = local.angles[1] - 32 + randomfloat 64
-        local.way = angles_toforward ( local.pitch local.yaw 0 )
-        local.hit = trace local.eye (local.eye + local.way * 2600) 0
-        local.over = local.hit - local.way * 40
-        waitthread add_shell local.eye (trace local.over (local.over - ( 0 0 1500 )) 0)
-    }
-end
-
-add_shell local.eye local.place:
-    local.place = local.place + ( 0 0 24 )
-    local.distance = vector_length (local.place - local.eye)
-    if (local.distance < 750 || local.distance > 2500)
-        end
-
-    if (vector_length ((trace local.eye local.place 0) - local.eye) < local.distance - 40)
-        end
-
-    if (vector_length ((trace local.place (local.place + ( 0 0 700 )) 0) - local.place) < 500)
-        end
-
-    for (local.i = 1; local.i <= level.ending_shell_count; local.i++)
-    {
-        if (vector_length (level.ending_shell[local.i] - local.place) < 260)
+        local.best = NIL
+        local.far = 1200
+        for (local.n = 0; local.n < 40; local.n++)
+        {
+            local.way = angles_toforward ( (local.angles[0] - 4 + randomfloat 16) (local.angles[1] - 30 + randomfloat 60) 0 )
+            local.hit = trace local.eye (local.eye + local.way * 4000) 0
+            local.over = local.hit - local.way * 40
+            local.place = trace local.over (local.over - ( 0 0 1500 )) 0
+            local.distance = vector_length (local.place - local.eye)
+            if (local.distance > local.far && (waitthread is_good_place local.eye local.place))
+            {
+                local.best = local.place
+                local.far = local.distance
+            }
+        }
+        if (local.best == NIL)
             end
-    }
 
-    level.ending_shell_count++
-    level.ending_shell[level.ending_shell_count] = local.place
-    level.ending_far[level.ending_shell_count] = local.distance
+        level.ending_smoke_count = local.pass
+        level.ending_smoke[local.pass] = local.best
+    }
 end
 
-take_farthest:
-    local.best = 1
-    for (local.i = 2; local.i <= level.ending_shell_count; local.i++)
-    {
-        if (level.ending_far[local.i] > level.ending_far[local.best])
-            local.best = local.i
-    }
-    level.ending_far[local.best] = -1
-end level.ending_shell[local.best]
+is_good_place local.eye local.place:
+    local.top = local.place + ( 0 0 150 )
+    if (vector_length ((trace local.eye local.top 0) - local.top) > 40)
+        end 0
+    if (vector_length ((trace local.top (local.top + ( 0 0 800 )) 0) - local.top) < 600)
+        end 0
 
-// ------------------------------------------------------------------ effects
+    if (level.ending_smoke_count > 0 && vector_length (level.ending_smoke[1] - local.place) < 700)
+        end 0
 
-shell local.place local.last:
-    local.scale = 0.9 + randomfloat 0.5
-    if (local.last)
-        local.scale = 1.5
-
-    thread global/feho/rush_ending.scr::blast local.place local.scale
-    local.dirt = spawn models/animate/fx_mortar_dirt.tik origin local.place scale 1.5
-    local.dirt notsolid
-    local.dirt anim start
-    thread global/feho/rush_ending.scr::remove_later local.dirt 5
-    if (local.last)
-        thread global/feho/rush_ending.scr::fire local.place 1.2
-
-    waitthread play_sound ("ending_blast" + (randomint(3) + 1))
-    earthquake 0.5 4 0 1
-end
-
-play_sound local.sound:
     for (local.i = 1; local.i <= $player.size; local.i++)
     {
-        if ($player[local.i] && !(isBot $player[local.i]))
-            $player[local.i] playlocalsound local.sound
+        if ($player[local.i] && isalive $player[local.i] && vector_length ($player[local.i].origin - local.place) < 400)
+            end 0
+    }
+end 1
+
+smoke local.place:
+    local.fx = spawn script_model model "models/emitters/plane_smoke.tik" origin local.place
+    local.fx notsolid
+    // Sent to all at once: the smoke only starts for a client who knows of it
+    local.fx svflags "+broadcast"
+    local.fx anim start
+end
+
+distant_guns:
+    for (local.n = 1; local.n <= 4; local.n++)
+    {
+        local.sound = "ending_guns" + (randomint(2) + 1)
+        for (local.i = 1; local.i <= $player.size; local.i++)
+        {
+            if ($player[local.i] && !(isBot $player[local.i]))
+                $player[local.i] playlocalsound local.sound
+        }
+        wait (0.7 + randomfloat 1.2)
     }
 end
 
