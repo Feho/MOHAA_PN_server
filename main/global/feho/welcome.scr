@@ -52,6 +52,12 @@ event_player_spawned:
     if (!(waitthread global/feho/utils.scr::is_alive local.player))
         end
 
+    // After a map change, players who kept their team spawn for two frames, then go
+    // back to spectating until they choose a weapon: that one is not the real spawn
+    wait 0.15
+    if (!(waitthread global/feho/utils.scr::is_alive local.player) || local.player.welcome_done == 1)
+        end
+
     local.player.welcome_done = 1
 
     local.file = waitthread file_name local.player
@@ -316,7 +322,12 @@ end ""
 // ------------------------------------------------------------------ shared
 
 is_over local.player:
-    if (!local.player || local.player.fireheld)
+    if (!local.player)
+        end 1
+    // The click that chose the weapon may still be held on the first frames
+    if (!local.player.fireheld)
+        local.player.welcome_released = 1
+    else if (local.player.welcome_released == 1)
         end 1
     if (waitthread global/feho/utils.scr::is_alive local.player)
         end 0
