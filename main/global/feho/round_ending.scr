@@ -155,16 +155,17 @@ show_text local.winner local.reason:
         }
     }
 
-    // In the 640x480 space, so that the text grows with the screen
+    // Low on the screen: the top left holds the deaths and the messages. In the
+    // 640x480 space, so that the text grows with the screen.
     local.panel = local.width + 30
     if (local.panel < 230)
         local.panel = 230
     huddraw_virtualsize 135 1
-    waitthread global/feho/hud_lib.scr::draw_rect_color_global 135 "center" "top" 0 96 local.panel local.height ( 0.03 0.03 0.03 ) 0.6
-    waitthread draw_line 136 "handle-23" (0 - local.title.size * 6) 102 local.rgb local.title
-    waitthread draw_line 137 "verdana-14" (0 - local.width * 0.5) 132 ( 1 1 1 ) local.line
+    waitthread global/feho/hud_lib.scr::draw_rect_color_global 135 "center" "top" 0 358 local.panel local.height ( 0.03 0.03 0.03 ) 0.6
+    waitthread draw_line 136 "handle-23" (0 - local.title.size * 6) 364 local.rgb local.title
+    waitthread draw_line 137 "verdana-14" (0 - local.width * 0.5) 394 ( 1 1 1 ) local.line
     if (local.rest != "")
-        waitthread draw_line 138 "verdana-14" (0 - (waitthread text_width local.rest) * 0.5) 150 ( 1 1 1 ) local.rest
+        waitthread draw_line 138 "verdana-14" (0 - (waitthread text_width local.rest) * 0.5) 412 ( 1 1 1 ) local.rest
 end
 
 short_name local.name:
