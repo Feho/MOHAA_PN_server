@@ -245,8 +245,12 @@ show_ticket_help local.player:
         end
     }
 
-    // The rest shows on the ticket bars, and welcome.scr tells newcomers the rule
     wait 15
+    if (!local.player)
+        end
+    local.player iprint "TICKET MODE: Deaths reduce team tickets."
+
+    wait 4
     if (local.player)
         local.player iprint "At 0 tickets, your team cannot respawn."
 end
