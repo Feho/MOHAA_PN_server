@@ -64,6 +64,9 @@ main:
 	// start tickets mode
 	exec global/feho/tickets.scr
 
+	// Camera move shown to players who connect (off unless scene_tour is set)
+	exec global/feho/scene_tour.scr
+
 	// exec global/flakfire.scr ( -480.99 -3030.77 -61.88 ) ( 0.000 134.13 0.000 ) 5 1 50
 	// thread global/AA/vezetheto_tankok.scr::spawn_tank ( -1429.00 -465.00 -22.79 ) ( 0 110 0 ) "panzer_brown" "axis"
 	// thread global/AA/vezetheto_tankok.scr::spawn_tank ( -3158.00 -1803.00 -64.54 ) ( 0 110 0 ) "panzer_brown" "allies"

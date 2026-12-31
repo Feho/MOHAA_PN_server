@@ -40,6 +40,9 @@ setcvar "timelimit" "14"
 
 	exec global/feho/tickets.scr
 
+	// Camera move shown to players who connect (off unless scene_tour is set)
+	exec global/feho/scene_tour.scr
+
 	level.squadmaker_areaname = "on the V2 factory"
 
 	// start support gunner scripts

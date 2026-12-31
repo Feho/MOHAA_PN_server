@@ -2,10 +2,25 @@
 // The path stays clear of the oak at ( 3908 -4316 ), whose leaves have no collision.
 // startscenecamera also refuses a path blocked by a wall.
 
-level.scene_view_count = 1
+level.scene_view_count = 4
 
 level.scene_view[1]["start"]  = ( 4020 -3870 596 )
 level.scene_view[1]["end"]    = ( 3860 -4030 596 )
 level.scene_view[1]["angles"] = ( 10.4 136.6 0 )
+
+// The bend of the main street
+level.scene_view[2]["start"]  = ( 3568 -4029 424 )
+level.scene_view[2]["end"]    = ( 3762 -3888 424 )
+level.scene_view[2]["angles"] = ( 5.5 126.1 0 )
+
+// The clock tower
+level.scene_view[3]["start"]  = ( 1062 -412 338 )
+level.scene_view[3]["end"]    = ( 865 -549 338 )
+level.scene_view[3]["angles"] = ( 2.2 304.8 0 )
+
+// The street to the gate
+level.scene_view[4]["start"]  = ( 1577 -308 350 )
+level.scene_view[4]["end"]    = ( 1557 -69 350 )
+level.scene_view[4]["angles"] = ( 7.4 184.9 0 )
 
 end 1

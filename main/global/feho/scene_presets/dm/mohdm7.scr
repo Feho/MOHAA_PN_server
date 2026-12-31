@@ -1,10 +1,25 @@
 // Scene tour preset for mohdm7: the main courtyard and the domed tower behind it.
 // The path must be clear of walls: startscenecamera refuses a blocked one.
 
-level.scene_view_count = 1
+level.scene_view_count = 4
 
 level.scene_view[1]["start"]  = ( -2797 3339 434 )
 level.scene_view[1]["end"]    = ( -3037 3331 434 )
 level.scene_view[1]["angles"] = ( 12.8 271.9 0 )
+
+// The square and its palm trees
+level.scene_view[2]["start"]  = ( 316 1243 237 )
+level.scene_view[2]["end"]    = ( 94 1152 237 )
+level.scene_view[2]["angles"] = ( 7.7 292.2 0 )
+
+// The square, from the other end
+level.scene_view[3]["start"]  = ( 705 -680 115 )
+level.scene_view[3]["end"]    = ( 944 -699 115 )
+level.scene_view[3]["angles"] = ( 4.0 85.4 0 )
+
+// The domed tower, from the roofs
+level.scene_view[4]["start"]  = ( -2217 736 524 )
+level.scene_view[4]["end"]    = ( -1999 837 524 )
+level.scene_view[4]["angles"] = ( 12.9 115.0 0 )
 
 end 1

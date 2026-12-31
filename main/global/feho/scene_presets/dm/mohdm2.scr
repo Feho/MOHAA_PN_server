@@ -1,0 +1,25 @@
+// Scene tour preset for mohdm2. Players who connect see the first view.
+
+level.scene_view_count = 4
+
+// The church, from the roofs
+level.scene_view[1]["start"]  = ( -1403 -3735 613 )
+level.scene_view[1]["end"]    = ( -1170 -3677 613 )
+level.scene_view[1]["angles"] = ( 8.2 104.0 0 )
+
+// The ruined house and the main street
+level.scene_view[2]["start"]  = ( -320 -2364 275 )
+level.scene_view[2]["end"]    = ( -250 -2134 275 )
+level.scene_view[2]["angles"] = ( 2.1 163.1 0 )
+
+// The street with the wrecked tank
+level.scene_view[3]["start"]  = ( -2720 297 382 )
+level.scene_view[3]["end"]    = ( -2960 299 382 )
+level.scene_view[3]["angles"] = ( 2.7 269.5 0 )
+
+// The church, from the rubble
+level.scene_view[4]["start"]  = ( -447 -2976 154 )
+level.scene_view[4]["end"]    = ( -210 -2937 154 )
+level.scene_view[4]["angles"] = ( 4 99.3 0 )
+
+end 1
