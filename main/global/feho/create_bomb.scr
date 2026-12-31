@@ -17,6 +17,8 @@ spawn_pickup local.origin local.radio:
 		local.trigger.radio_pickup = 1
 		level.radio_pickup = local.trigger
 	}
+	else
+		level.sd_pickup = local.trigger
 	local.trigger model level.bomb_model
 	local.trigger show
 	local.trigger setsize ( -50 -50 0 ) ( 50 50 50 )
@@ -24,7 +26,7 @@ spawn_pickup local.origin local.radio:
 	local.trigger setthread global/feho/bomb.scr::main
 	local.trigger droptofloor
 
-end
+end local.trigger
 
 setup_led:
 

@@ -210,6 +210,8 @@ local.axis2.angle = 10
 	thread allies_win_thread $flak88_weapon1_explosive
 	$flak88_weapon1_explosive thread axis_win_timer
 
+	exec global/feho/obj_bots.scr 1 $flak88_weapon1_explosive
+
 /////////////////////////////////////
 ///// objectives 
 

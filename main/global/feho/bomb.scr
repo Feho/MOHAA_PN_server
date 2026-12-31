@@ -22,7 +22,8 @@ main:
 		end
 	}
 
-	if (isBot local.player)
+	// Only the bot that obj_bots.scr sent for them. NIL on the maps without it.
+	if (isBot local.player && (level.objbot_runner == NIL || local.player != level.objbot_runner))
 		end
 		
 	self remove
