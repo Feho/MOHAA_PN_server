@@ -62,6 +62,9 @@ tdmtype:
 	// start tickets mode
 	exec global/feho/tickets.scr
 
+	// Camera move shown to players who connect (off unless scene_tour is set)
+	exec global/feho/scene_tour.scr
+
 	level.clockside = kills
 
 	// Bot action queue demo: `!botplant` in chat to run a fake plant sequence.
