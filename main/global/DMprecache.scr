@@ -219,6 +219,9 @@ exec global/feho/leaderboard.scr
 // Greeting on the first spawn of the day (reads the leaderboard)
 exec global/feho/welcome.scr
 
+// Scene shown to everyone at the end of a ticket round (played by tickets.scr)
+exec global/feho/round_ending.scr
+
 exec global/feho/spawn_helper.scr
 
 exec global/feho/radio_mod.scr

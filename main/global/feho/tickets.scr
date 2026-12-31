@@ -268,10 +268,51 @@ end
 tickets_win_monitor:
     while (level.tickets_round_over != 1)
     {
+        // The engine restarts its round clock when a team becomes empty.
+        if (level.roundstarted != 1)
+            level.tickets_round_start = NIL
+        else if (level.tickets_round_start == NIL)
+            level.tickets_round_start = level.time
+
         waitthread check_ticket_winner
+        waitthread check_time_up
         wait 0.5
     }
+
+    // Here and not in finish_round: that one may run in the thread of a player who
+    // was just killed, and would stop with them if they left during the scene.
+    if (level.tickets_scene_winner != NIL)
+    {
+        waitthread global/feho/round_ending.scr::play level.tickets_scene_winner level.tickets_scene_reason
+        level.clockside = level.tickets_scene_winner
+        waitthread global/feho/rush.scr::restore_roundlimit
+        waitthread close_round level.tickets_scene_winner
+    }
 end
+
+// One second before the engine clock closes the round, to have time for the scene.
+// Equal tickets are left to the engine, which counts the kills.
+check_time_up:
+    if (level.tickets_round_over == 1 || level.rush_active == 1 || level.tickets_round_start == NIL)
+        end
+    if (level.tickets_allies == level.tickets_axis || !(waitthread global/feho/round_ending.scr::ready))
+        end
+
+    if (level.time - level.tickets_round_start < (waitthread round_minutes) * 60 - 1.5)
+        end
+
+    local.winner = "allies"
+    if (level.tickets_axis > level.tickets_allies)
+        local.winner = "axis"
+    waitthread finish_round local.winner "time"
+end
+
+// The "roundlimit" cvar beats level.dmroundlimit in the engine
+round_minutes:
+    local.minutes = int(getcvar "roundlimit")
+    if (local.minutes <= 0)
+        local.minutes = 15
+end local.minutes
 
 check_ticket_winner:
     if (level.tickets_round_over == 1)
@@ -308,13 +349,34 @@ update_clockside:
         level.clockside = "kills"
 end
 
-finish_round local.winner:
+// local.reason only matters for the scene: "time", or NIL when a team was eliminated
+finish_round local.winner local.reason:
     if (level.tickets_round_over == 1)
         end
 
     level.tickets_round_over = 1
     waitthread update_all_ticket_huds
 
+    if (level.rush_active != 1 && (waitthread global/feho/round_ending.scr::ready))
+    {
+        if (local.reason == NIL)
+            local.reason = "eliminated"
+
+        // The engine clock would close the round in the middle of the scene
+        local.minutes = waitthread round_minutes
+        if (level.tickets_round_start != NIL && level.time - level.tickets_round_start > local.minutes * 60 - 30)
+            waitthread global/feho/rush.scr::override_roundlimit (local.minutes + 1)
+
+        // tickets_win_monitor plays the scene, then calls close_round
+        level.tickets_scene_reason = local.reason
+        level.tickets_scene_winner = local.winner
+        end
+    }
+
+    waitthread close_round local.winner
+end
+
+close_round local.winner:
     exec global/feho/maprotate.scr // sets nexmap if it is unset
 
     if (local.winner == "allies")

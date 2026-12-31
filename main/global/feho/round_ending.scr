@@ -1,0 +1,268 @@
+/*
+Round ending
+
+Shown to everyone when a ticket round is won, before the engine closes it: a slow
+camera move over the battlefield while a barrage falls on it, from the back of the
+view to the front, with the winner and how the round was won.
+
+The view is one of those of scene_presets/, loaded by scene_tour.scr: the one that
+looks at the place of the last death if there is one, else any. The shells are for
+show only and hurt nobody. A map without a preset ends as before.
+
+tickets.scr calls ready, then play from its own thread. Rush has its own endings,
+see rush_ending.scr.
+
+Cvar scene_ending: 0 or unset = off. HUD 135-137, shared.
+*/
+
+main:
+    if (level.round_ending_initialized == 1)
+        end
+
+    level.round_ending_initialized = 1
+
+    if (int(getcvar "scene_ending") <= 0)
+        end
+
+    // explode_bridge, the sound of the model, only exists on a few maps
+    local.master = spawn ScriptMaster
+    local.master aliascache ending_shell1 sound/weapons/explo/Exp_LeadIn_08.wav soundparms 0.8 0.2 0.9 0.2 10000 10000 local loaded maps "m dm obj"
+    local.master aliascache ending_blast1 sound/weapons/explo/Explo_StoneLarge1.wav soundparms 0.8 0.2 0.8 0.3 10000 10000 local loaded maps "m dm obj"
+    local.master aliascache ending_blast2 sound/weapons/explo/Explo_StoneLarge2.wav soundparms 0.8 0.2 0.8 0.3 10000 10000 local loaded maps "m dm obj"
+    local.master aliascache ending_blast3 sound/weapons/explo/Explo_StoneMed1.wav soundparms 0.8 0.2 0.8 0.3 10000 10000 local loaded maps "m dm obj"
+
+    cache models/animate/explosion_bridge.tik
+    cache models/animate/fx_mortar_dirt.tik
+    cache models/emitters/fireandsmoke.tik
+
+    waitthread hide_text
+    event_subscribe "player_killed" event_player_killed
+end
+
+event_player_killed local.attacker local.damage local.inflictor local.position local.direction local.normal local.knockback local.damageflags local.meansofdeath local.location:
+    if (!self || level.tickets_round_over == 1)
+        end
+
+    level.ending_spot = self.origin
+    level.ending_victim = netname self
+    level.ending_killer = NIL
+    if (local.attacker && local.attacker != self && local.attacker.classname == "Player")
+        level.ending_killer = netname local.attacker
+end
+
+ready:
+    if (int(getcvar "scene_ending") <= 0 || level.scene_view_count == NIL || level.scene_view_count < 1)
+        end 0
+end 1
+
+// local.reason: "eliminated" or "time"
+play local.winner local.reason:
+    local.view = waitthread choose_view
+    if (local.view == 0)
+    {
+        println "[ending] no view with room for the shells"
+        end
+    }
+
+    println ("[ending] winner=" + local.winner + " reason=" + local.reason + " view=" + local.view + " shells=" + level.ending_shell_count + " t=" + level.time)
+
+    waitthread global/feho/rush_ending.scr::show_all level.scene_view[local.view]["start"] level.scene_view[local.view]["end"] level.scene_view[local.view]["angles"] 9
+    waitthread play_sound ending_shell1
+    wait 0.8
+
+    // The bars and the last stand line of tickets.scr
+    for (local.i = 240; local.i <= 248; local.i++)
+        huddraw_alpha local.i 0
+
+    // The farthest shell first
+    for (local.i = 1; local.i <= level.ending_shell_count; local.i++)
+    {
+        thread shell (waitthread take_farthest) (local.i == level.ending_shell_count)
+        if (local.i == 2)
+            waitthread show_text local.winner local.reason
+        wait (0.45 + randomfloat 0.4)
+    }
+
+    // Time to see the smoke rise. The scores come two seconds after the scene.
+    wait 1.5
+    thread hide_text_later 1.8
+    println ("[ending] over t=" + level.time)
+end
+
+// ------------------------------------------------------------------- view
+
+choose_view:
+    local.first = randomint(level.scene_view_count) + 1
+    for (local.i = 1; local.i <= level.scene_view_count; local.i++)
+    {
+        if (waitthread sees_spot local.i)
+            local.first = local.i
+    }
+
+    // Narrow views only take two or three shells: use them when there is no better one
+    for (local.least = 5; local.least >= 3; local.least -= 2)
+    {
+        for (local.i = 0; local.i < level.scene_view_count; local.i++)
+        {
+            local.view = (local.first + local.i - 1) % level.scene_view_count + 1
+            waitthread find_shells local.view
+            if (level.ending_shell_count >= local.least)
+                end local.view
+        }
+    }
+end 0
+
+sees_spot local.view:
+    if (level.ending_spot == NIL)
+        end 0
+
+    local.eye = level.scene_view[local.view]["start"]
+    local.way = level.ending_spot + ( 0 0 60 ) - local.eye
+    local.distance = vector_length local.way
+    if (local.distance > 3500 || local.distance < 400)
+        end 0
+
+    // Within about 35 degrees of the middle of the view
+    local.dot = vector_dot (angles_toforward level.scene_view[local.view]["angles"]) local.way
+    if (local.dot < local.distance * 0.82)
+        end 0
+
+    local.hit = trace local.eye (level.ending_spot + ( 0 0 60 )) 0
+end (vector_length (local.hit - local.eye) > local.distance - 60)
+
+// Up to 8 places under the open sky, that the camera sees, away from each other
+find_shells local.view:
+    level.ending_shell_count = 0
+    local.eye = level.scene_view[local.view]["start"]
+    local.angles = level.scene_view[local.view]["angles"]
+
+    if (waitthread sees_spot local.view)
+        waitthread add_shell local.eye level.ending_spot
+
+    for (local.n = 0; local.n < 60 && level.ending_shell_count < 8; local.n++)
+    {
+        local.pitch = local.angles[0] - 4 + randomfloat 22
+        local.yaw = local.angles[1] - 32 + randomfloat 64
+        local.way = angles_toforward ( local.pitch local.yaw 0 )
+        local.hit = trace local.eye (local.eye + local.way * 2600) 0
+        local.over = local.hit - local.way * 40
+        waitthread add_shell local.eye (trace local.over (local.over - ( 0 0 1500 )) 0)
+    }
+end
+
+add_shell local.eye local.place:
+    local.place = local.place + ( 0 0 24 )
+    local.distance = vector_length (local.place - local.eye)
+    if (local.distance < 750 || local.distance > 2500)
+        end
+
+    if (vector_length ((trace local.eye local.place 0) - local.eye) < local.distance - 40)
+        end
+
+    if (vector_length ((trace local.place (local.place + ( 0 0 700 )) 0) - local.place) < 500)
+        end
+
+    for (local.i = 1; local.i <= level.ending_shell_count; local.i++)
+    {
+        if (vector_length (level.ending_shell[local.i] - local.place) < 260)
+            end
+    }
+
+    level.ending_shell_count++
+    level.ending_shell[level.ending_shell_count] = local.place
+    level.ending_far[level.ending_shell_count] = local.distance
+end
+
+take_farthest:
+    local.best = 1
+    for (local.i = 2; local.i <= level.ending_shell_count; local.i++)
+    {
+        if (level.ending_far[local.i] > level.ending_far[local.best])
+            local.best = local.i
+    }
+    level.ending_far[local.best] = -1
+end level.ending_shell[local.best]
+
+// ------------------------------------------------------------------ effects
+
+shell local.place local.last:
+    local.scale = 0.9 + randomfloat 0.5
+    if (local.last)
+        local.scale = 1.5
+
+    thread global/feho/rush_ending.scr::blast local.place local.scale
+    local.dirt = spawn models/animate/fx_mortar_dirt.tik origin local.place scale 1.5
+    local.dirt notsolid
+    local.dirt anim start
+    thread global/feho/rush_ending.scr::remove_later local.dirt 5
+    if (local.last)
+        thread global/feho/rush_ending.scr::fire local.place 1.2
+
+    waitthread play_sound ("ending_blast" + (randomint(3) + 1))
+    earthquake 0.5 4 0 1
+end
+
+play_sound local.sound:
+    for (local.i = 1; local.i <= $player.size; local.i++)
+    {
+        if ($player[local.i] && !(isBot $player[local.i]))
+            $player[local.i] playlocalsound local.sound
+    }
+end
+
+// --------------------------------------------------------------------- text
+
+show_text local.winner local.reason:
+    if (local.winner == "allies")
+    {
+        local.title = "ALLIED VICTORY"
+        local.losers = "the Axis"
+        local.rgb = ( 0.45 0.70 1.00 )
+        local.score = "" + level.tickets_allies + " tickets to " + level.tickets_axis
+    }
+    else
+    {
+        local.title = "AXIS VICTORY"
+        local.losers = "the Allies"
+        local.rgb = ( 1.00 0.38 0.28 )
+        local.score = "" + level.tickets_axis + " tickets to " + level.tickets_allies
+    }
+
+    if (local.reason == "time")
+        local.line = "Time is up: " + local.score
+    else if (level.ending_victim == NIL)
+        local.line = "No one is left of " + local.losers
+    else if (level.ending_killer == NIL)
+        local.line = level.ending_victim + " was the last of " + local.losers
+    else
+        local.line = level.ending_killer + " killed " + level.ending_victim + ", the last of " + local.losers
+
+    // In the 640x480 space, so that the text grows with the screen
+    local.width = local.line.size * 6.6 + 30
+    if (local.width < 230)
+        local.width = 230
+    huddraw_virtualsize 135 1
+    waitthread global/feho/hud_lib.scr::draw_rect_color_global 135 "center" "top" 0 96 local.width 58 ( 0.03 0.03 0.03 ) 0.6
+    waitthread draw_line 136 "handle-23" (0 - local.title.size * 6) 102 local.rgb local.title
+    waitthread draw_line 137 "verdana-14" (0 - local.line.size * 3.3) 132 ( 1 1 1 ) local.line
+end
+
+draw_line local.idx local.font local.x local.y local.rgb local.text:
+    huddraw_virtualsize local.idx 1
+    huddraw_font local.idx local.font
+    huddraw_align local.idx "center" "top"
+    huddraw_rect local.idx local.x local.y 0 0
+    huddraw_color local.idx local.rgb[0] local.rgb[1] local.rgb[2]
+    huddraw_string local.idx local.text
+    huddraw_alpha local.idx 1.0
+end
+
+hide_text_later local.seconds:
+    wait local.seconds
+    waitthread hide_text
+end
+
+hide_text:
+    for (local.i = 135; local.i <= 137; local.i++)
+        huddraw_alpha local.i 0
+end
