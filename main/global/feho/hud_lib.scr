@@ -126,3 +126,34 @@ substr_prefix local.str local.n:
 	for (local.i = 0; local.i < local.n; local.i++)
 		local.out = local.out + local.str[local.i]
 end local.out
+
+// Width of a text in verdana-14, from the widths of the letters in the font file
+text_width local.text:
+	if (level.hud_letter == NIL)
+	{
+		waitthread set_letters "'il" 3
+		waitthread set_letters " ,.fj" 4
+		waitthread set_letters "!()-/:;IJ[]rt|" 5
+		waitthread set_letters "c" 6
+		waitthread set_letters "?FLTYksvxyz" 7
+		waitthread set_letters "&+<=>CDGHNU" 9
+		waitthread set_letters "#MOQ^~" 10
+		waitthread set_letters "@mw" 11
+		waitthread set_letters "%W" 13
+	}
+
+	local.width = 0
+	for (local.i = 0; local.i < local.text.size; local.i++)
+	{
+		local.w = level.hud_letter["c" + local.text[local.i]]
+		if (local.w == NIL)
+			local.w = 8
+		local.width += local.w
+	}
+end local.width
+
+// "c": a single letter is not a valid array key
+set_letters local.letters local.width:
+	for (local.i = 0; local.i < local.letters.size; local.i++)
+		level.hud_letter["c" + local.letters[local.i]] = local.width
+end

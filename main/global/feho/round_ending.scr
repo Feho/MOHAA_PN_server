@@ -132,7 +132,7 @@ show_text local.winner local.reason:
 
     // On one line if it fits, else on two. A name has up to 31 letters.
     local.height = 58
-    local.width = waitthread text_width (local.line + " " + local.rest)
+    local.width = waitthread global/feho/hud_lib.scr::text_width (local.line + " " + local.rest)
     if (local.rest != "" && local.width <= 440)
     {
         if (level.ending_killer == NIL)
@@ -146,12 +146,12 @@ show_text local.winner local.reason:
         if (level.ending_killer != NIL)
             local.rest = "the last of " + local.losers
 
-        local.width = waitthread text_width local.line
+        local.width = waitthread global/feho/hud_lib.scr::text_width local.line
         if (local.width > 560)
         {
             // Two long names in capitals: cut like in the leaderboard
             local.line = (waitthread short_name level.ending_killer) + " killed " + (waitthread short_name level.ending_victim)
-            local.width = waitthread text_width local.line
+            local.width = waitthread global/feho/hud_lib.scr::text_width local.line
         }
     }
 
@@ -165,44 +165,13 @@ show_text local.winner local.reason:
     waitthread draw_line 136 "handle-23" (0 - local.title.size * 6) 364 local.rgb local.title
     waitthread draw_line 137 "verdana-14" (0 - local.width * 0.5) 394 ( 1 1 1 ) local.line
     if (local.rest != "")
-        waitthread draw_line 138 "verdana-14" (0 - (waitthread text_width local.rest) * 0.5) 412 ( 1 1 1 ) local.rest
+        waitthread draw_line 138 "verdana-14" (0 - (waitthread global/feho/hud_lib.scr::text_width local.rest) * 0.5) 412 ( 1 1 1 ) local.rest
 end
 
 short_name local.name:
     if (local.name.size > 20)
         local.name = (waitthread global/feho/hud_lib.scr::substr_prefix local.name 19) + ".."
 end local.name
-
-// Width of a text in verdana-14, from the widths of the letters in the font file
-text_width local.text:
-    if (level.ending_letter == NIL)
-    {
-        waitthread set_letters "'il" 3
-        waitthread set_letters " ,.fj" 4
-        waitthread set_letters "!()-/:;IJ[]rt|" 5
-        waitthread set_letters "c" 6
-        waitthread set_letters "?FLTYksvxyz" 7
-        waitthread set_letters "&+<=>CDGHNU" 9
-        waitthread set_letters "#MOQ^~" 10
-        waitthread set_letters "@mw" 11
-        waitthread set_letters "%W" 13
-    }
-
-    local.width = 0
-    for (local.i = 0; local.i < local.text.size; local.i++)
-    {
-        local.w = level.ending_letter["c" + local.text[local.i]]
-        if (local.w == NIL)
-            local.w = 8
-        local.width += local.w
-    }
-end local.width
-
-// "c": a single letter is not a valid array key
-set_letters local.letters local.width:
-    for (local.i = 0; local.i < local.letters.size; local.i++)
-        level.ending_letter["c" + local.letters[local.i]] = local.width
-end
 
 draw_line local.idx local.font local.x local.y local.rgb local.text:
     huddraw_virtualsize local.idx 1
