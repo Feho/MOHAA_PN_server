@@ -964,6 +964,18 @@ end
 
 current_week_key:
 
+    local.day = waitthread current_day_key
+
+    // Keep the cast out of the return statement. In this grammar, `end int()`
+    // can return the literal command name instead of evaluating the cast.
+    local.week = int((local.day - 1) / 7)
+
+end local.week
+
+
+// Days since 0001-01-01, which is day 1.
+current_day_key:
+
     // getdate format is fixed by OpenMoHAA: dd.mm.yyyy hh:mm:ss AM/PM. The
     // parser requires one expression argument for return-value commands; the
     // engine ignores this dummy value for getdate.
@@ -987,11 +999,7 @@ current_week_key:
     local.absolute_day += int(local.previous_year / 400)
     local.absolute_day += local.days_before_month + local.day
 
-    // Keep the cast out of the return statement. In this grammar, `end int()`
-    // can return the literal command name instead of evaluating the cast.
-    local.week = int((local.absolute_day - 1) / 7)
-
-end local.week
+end local.absolute_day
 
 
 days_before_month local.month:

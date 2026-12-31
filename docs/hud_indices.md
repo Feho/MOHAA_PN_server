@@ -12,6 +12,7 @@ The active shared and per-player systems reserve these ranges:
 | 124 | Hitmarker | Per-player hit confirmation |
 | 125-126 | XP toast | Multiline award details and enlarged total |
 | 127-129 | Scene tour | Per-player panel, title, text |
+| 130-134 | Welcome | Per-player black screen, panel, title, two lines |
 | 150-156 | Squads | Per-player squad list |
 | 160-162 | HVT | Shared event status |
 | 165-186 | Leaderboard | Spectator-only table |

@@ -1,0 +1,370 @@
+/*
+Welcome
+
+Greets a player on their first spawn of the day, during the three seconds they
+cannot be hurt (sv_invulnerabletime):
+
+- someone who has never played here: the screen opens from black on a shell that
+  lands in front of them, with a shout and the one rule to know. Once ever.
+- someone who has: two lines about them, their rank of the week and what is going
+  on, without any effect.
+
+Later spawns, maps and connections of the same day show nothing. Firing or dying
+ends the greeting at once.
+
+welcome/<player>.dat keeps "day|week|rank" of the last visit. Players without a file
+but with a row in this week's leaderboard are not newcomers either.
+
+Cvar welcome_enabled: 0 or unset = off, 1 = on, 2 = everybody is a newcomer and
+3 = nobody is, both on every map, to look at the two versions.
+HUD 130-134, see docs/hud_indices.md.
+*/
+
+main:
+    if (level.welcome_initialized == 1)
+        end
+
+    level.welcome_initialized = 1
+
+    level.welcome_mode = int(getcvar "welcome_enabled")
+    if (level.welcome_mode <= 0)
+        end
+
+    // Only heard by the player greeted
+    local.master = spawn ScriptMaster
+    local.master aliascache welcome_shell sound/weapons/explo/Exp_LeadIn_08.wav soundparms 1.0 0.0 1.0 0.0 10000 10000 local loaded maps "m dm obj"
+    local.master aliascache welcome_blast sound/weapons/explo/Explo_StoneLarge1.wav soundparms 1.0 0.0 0.9 0.0 10000 10000 local loaded maps "m dm obj"
+
+    cache models/animate/fx_mortar_dirt.tik
+    cache models/emitters/explosion_tank.tik
+
+    event_subscribe "player_spawned" event_player_spawned
+end
+
+event_player_spawned:
+    local.player = self
+    if (!local.player || isBot local.player || local.player.welcome_done == 1)
+        end
+
+    // Also fired on connection, and when joining a team before the first wave
+    if (local.player.dmteam != "allies" && local.player.dmteam != "axis")
+        end
+    if (!(waitthread global/feho/utils.scr::is_alive local.player))
+        end
+
+    local.player.welcome_done = 1
+
+    local.file = waitthread file_name local.player
+    local.today = waitthread global/feho/leaderboard.scr::current_day_key
+    local.name = netname local.player
+    local.rank = waitthread rank_of local.name
+
+    local.last_day = 0
+    local.last_week = 0
+    local.last_rank = 0
+    local.content = fs_read_content local.file
+    if (local.content != NIL && local.content != "")
+    {
+        local.parts = waitthread global/strings.scr::split_line local.content 1 "|"
+        if (local.parts != NIL && local.parts[2] == 3)
+        {
+            local.last_day = int(local.parts[1][1])
+            local.last_week = int(local.parts[1][2])
+            local.last_rank = int(local.parts[1][3])
+        }
+    }
+
+    // On every map, so that the rank compared next time is a recent one
+    local.week = session.leaderboard_week
+    fs_write_content local.file ("" + local.today + "|" + local.week + "|" + local.rank)
+
+    local.newcomer = (local.last_day == 0 && local.rank == 0)
+    if (level.welcome_mode == 1 && local.last_day == local.today)
+        end
+    if (level.welcome_mode == 2)
+        local.newcomer = 1
+    if (level.welcome_mode == 3)
+        local.newcomer = 0
+
+    if (local.last_week != local.week)
+        local.last_rank = 0
+
+    println ("[welcome] player=" + local.player.entnum + " newcomer=" + local.newcomer + " rank=" + local.rank + " last_rank=" + local.last_rank)
+
+    if (local.newcomer)
+        waitthread greet_newcomer local.player
+    else
+        waitthread greet_regular local.player local.rank local.last_rank
+
+    if (local.player)
+        waitthread hide_all local.player
+end
+
+// One small file per player. cl_guid comes from the client: accept nothing but
+// letters and digits in a path. Stock clients have none, so use their name.
+file_name local.player:
+    local.guid = info_valueforkey (local.player.userinfo) "cl_guid"
+    if (local.guid != NIL && local.guid.size == 32)
+        local.key = "id_" + (waitthread safe_text local.guid)
+    else
+        local.key = "name_" + (waitthread safe_text (netname local.player))
+end ("welcome/" + local.key + ".dat")
+
+safe_text local.text:
+    local.allowed = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+    if (level.welcome_safe == NIL)
+    {
+        for (local.i = 0; local.i < local.allowed.size; local.i++)
+            level.welcome_safe["" + local.allowed[local.i]] = 1
+    }
+
+    local.out = ""
+    for (local.i = 0; local.i < local.text.size && local.i < 32; local.i++)
+    {
+        if (level.welcome_safe["" + local.text[local.i]] == 1)
+            local.out = local.out + local.text[local.i]
+        else
+            local.out = local.out + "_"
+    }
+end local.out
+
+// Place in the leaderboard of the week, 0 = not in it
+rank_of local.name:
+    waitthread global/feho/leaderboard.scr::reset_if_new_week
+    local.names = waitthread global/feho/leaderboard.scr::sorted_names
+    if (local.names == NIL)
+        end 0
+
+    for (local.i = 0; local.i < local.names.size; local.i++)
+    {
+        if (local.names[local.i] == local.name)
+            end (local.i + 1)
+    }
+end 0
+
+// ---------------------------------------------------------------- newcomer
+
+greet_newcomer local.player:
+    local.started = level.time
+    waitthread global/feho/hud_lib.scr::draw_rect local.player 130 "center" "center" 0 0 4000 4000 ( 0 0 0 ) 1.0
+    local.player playlocalsound welcome_shell
+
+    // squad.scr may move the player next to their leader in the first half second
+    waitthread hold local.player local.started 0.8
+    if (waitthread is_over local.player)
+        end
+
+    // Turned towards the shell while the screen is still black, or at least away
+    // from a wall
+    local.spot = waitthread blast_spot local.player
+    local.player.viewangles = ( 0 local.player.welcome_yaw 0 )
+    if (local.spot != NIL)
+    {
+        thread effect "models/animate/fx_mortar_dirt.tik" local.spot 1.5
+        thread effect "models/emitters/explosion_tank.tik" local.spot 1.0
+    }
+    local.player playlocalsound welcome_blast
+    println ("[welcome] blast=" + (local.spot != NIL))
+
+    for (local.alpha = 0.8; local.alpha > 0; local.alpha -= 0.2)
+    {
+        if (waitthread is_over local.player)
+            end
+        ihuddraw_alpha local.player 130 local.alpha
+        waitframe
+    }
+    ihuddraw_alpha local.player 130 0
+
+    waitthread hold local.player local.started 2.2
+    if (waitthread is_over local.player)
+        end
+
+    if (local.player.dmteam == "allies")
+    {
+        local.side = "the Allies"
+        local.player playlocalsound dfr_follow_01j_1
+    }
+    else
+    {
+        local.side = "the Axis"
+        local.player playlocalsound den_attack_074b
+    }
+
+    if (level.rush_active == 1)
+    {
+        local.rule = "Defend objectives A and B."
+        if (local.player.dmteam == level.rush_attackers)
+            local.rule = "Destroy objectives A and B."
+    }
+    else
+        local.rule = "Every death costs your team a ticket."
+    waitthread show_text local.player ("Welcome, " + netname local.player) ("You fight with " + local.side + ".") local.rule
+    waitthread hold local.player local.started 6.0
+    waitthread fade_text local.player
+end
+
+// A point of open ground around the player, the closest to where they look first.
+// NIL if there is none, mostly indoors. Sets welcome_yaw to the direction to look in.
+blast_spot local.player:
+    local.eye = local.player.origin + ( 0 0 80 )
+    local.yaw = local.player.viewangles[1]
+    local.player.welcome_yaw = local.yaw
+    local.farthest = 0
+
+    for (local.n = 0; local.n < 24; local.n++)
+    {
+        local.distance = 700
+        if (local.n >= 12)
+            local.distance = 450
+        local.turn = 30 * int((local.n % 12 + 1) / 2)
+        if (local.n % 2 == 1)
+            local.turn = 0 - local.turn
+
+        local.over = local.eye + (angles_toforward ( 0 (local.yaw + local.turn) 0 )) * local.distance
+        local.reach = vector_length ((trace local.eye local.over 0) - local.eye)
+        // Keep the first direction with some room, else the one with the most
+        if (local.reach > local.farthest && local.farthest < 300)
+        {
+            local.farthest = local.reach
+            local.player.welcome_yaw = local.yaw + local.turn
+        }
+        if (local.reach < local.distance - 5)
+            continue
+
+        local.ground = trace local.over (local.over - ( 0 0 400 ))
+        local.sky = trace local.over (local.over + ( 0 0 500 ))
+        if (vector_length (local.ground - local.over) < 300 && vector_length (local.sky - local.over) > 400)
+        {
+            local.player.welcome_yaw = local.yaw + local.turn
+            end (local.ground + ( 0 0 8 ))
+        }
+    }
+end NIL
+
+// Looks only: no damage to anybody
+effect local.model local.origin local.scale:
+    local.fx = spawn local.model origin local.origin scale local.scale
+    waitframe
+    local.fx anim start
+    wait 6
+    if (local.fx)
+        local.fx delete
+end
+
+// ----------------------------------------------------------------- regular
+
+greet_regular local.player local.rank local.last_rank:
+    local.started = level.time
+    local.title = "Welcome back, " + netname local.player
+    local.line = waitthread rank_line local.player local.rank local.last_rank
+    local.news = waitthread team_line local.player
+
+    waitthread hold local.player local.started 0.6
+    if (waitthread is_over local.player)
+        end
+
+    waitthread show_text local.player local.title local.line local.news
+    waitthread hold local.player local.started 5.0
+    waitthread fade_text local.player
+end
+
+rank_line local.player local.rank local.last_rank:
+    if (local.rank == 0)
+        end "You are not in this week's leaderboard yet."
+
+    local.names = waitthread global/feho/leaderboard.scr::sorted_names
+    local.xp = session.leaderboard[local.names[local.rank - 1]]["xp"]
+
+    if (local.rank == 1)
+    {
+        if (local.names.size < 2)
+            end "You lead the week."
+        local.gap = local.xp - session.leaderboard[local.names[1]]["xp"]
+        end ("You lead the week, " + local.gap + " XP ahead of " + local.names[1] + ".")
+    }
+
+    local.rival = local.names[local.rank - 2]
+    local.gap = session.leaderboard[local.rival]["xp"] - local.xp
+    if (local.last_rank > 0 && local.rank > local.last_rank)
+        end (local.rival + " passed you: " + local.gap + " XP to get back to number " + (local.rank - 1) + ".")
+end ("Number " + local.rank + " this week, " + local.gap + " XP behind " + local.rival + ".")
+
+// The state of the round, when it is worth a line
+team_line local.player:
+    if (level.rush_active == 1)
+        end ""
+
+    if (local.player.dmteam == "allies")
+    {
+        local.mine = level.tickets_allies
+        local.theirs = level.tickets_axis
+    }
+    else
+    {
+        local.mine = level.tickets_axis
+        local.theirs = level.tickets_allies
+    }
+    if (local.mine == NIL || local.theirs == NIL || local.mine < 0 || local.theirs < 0)
+        end ""
+
+    if (local.mine * 5 < local.theirs * 4)
+        end ("Your team is behind, " + local.mine + " tickets to " + local.theirs + ". They need you.")
+    if (local.theirs * 5 < local.mine * 4)
+        end ("Your team is ahead, " + local.mine + " tickets to " + local.theirs + ". Finish it.")
+end ""
+
+// ------------------------------------------------------------------ shared
+
+is_over local.player:
+    if (!local.player || local.player.fireheld)
+        end 1
+    if (waitthread global/feho/utils.scr::is_alive local.player)
+        end 0
+end 1
+
+// Waits until local.seconds after local.started, less if the greeting is over
+hold local.player local.started local.seconds:
+    while (level.time - local.started < local.seconds && !(waitthread is_over local.player))
+        waitframe
+end
+
+// In the 640x480 space, so that the text grows with the screen
+show_text local.player local.title local.line1 local.line2:
+    local.height = 48
+    if (local.line2 != "")
+        local.height = 64
+
+    ihuddraw_virtualsize local.player 131 1
+    waitthread global/feho/hud_lib.scr::draw_rect local.player 131 "center" "top" 0 128 400 local.height ( 0.04 0.04 0.04 ) 0.6
+    waitthread draw_line local.player 132 "facfont-20" 134 ( 0.95 0.85 0.55 ) local.title
+    waitthread draw_line local.player 133 "verdana-14" 156 ( 1 1 1 ) local.line1
+    if (local.line2 != "")
+        waitthread draw_line local.player 134 "verdana-14" 172 ( 1 1 1 ) local.line2
+end
+
+draw_line local.player local.idx local.font local.y local.rgb local.text:
+    ihuddraw_virtualsize local.player local.idx 1
+    ihuddraw_font local.player local.idx local.font
+    ihuddraw_align local.player local.idx "center" "top"
+    ihuddraw_rect local.player local.idx -190 local.y 0 0
+    ihuddraw_color local.player local.idx local.rgb[0] local.rgb[1] local.rgb[2]
+    ihuddraw_string local.player local.idx local.text
+    ihuddraw_alpha local.player local.idx 1.0
+end
+
+fade_text local.player:
+    for (local.alpha = 0.75; local.alpha > 0; local.alpha -= 0.25)
+    {
+        if (waitthread is_over local.player)
+            end
+        ihuddraw_alpha local.player 131 (local.alpha * 0.6)
+        for (local.i = 132; local.i <= 134; local.i++)
+            ihuddraw_alpha local.player local.i local.alpha
+        waitframe
+    }
+end
+
+hide_all local.player:
+    for (local.i = 130; local.i <= 134; local.i++)
+        ihuddraw_alpha local.player local.i 0
+end

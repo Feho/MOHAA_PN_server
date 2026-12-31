@@ -216,6 +216,9 @@ exec global/feho/statusb.scr
 // Session-persistent spectator leaderboard (depends on statusb::pad_left).
 exec global/feho/leaderboard.scr
 
+// Greeting on the first spawn of the day (reads the leaderboard)
+exec global/feho/welcome.scr
+
 exec global/feho/spawn_helper.scr
 
 exec global/feho/radio_mod.scr
