@@ -25,9 +25,10 @@ main:
         end
 
     // Slowed down, a blast heard from indoors sounds like guns behind the hills
+    // Streamed: OpenMoHAA clients play every loaded 3D sound at full volume
     local.master = spawn ScriptMaster
-    local.master aliascache ending_guns1 sound/weapons/explo/Exp_Interior_01.wav soundparms 0.4 0.1 0.5 0.1 10000 10000 local loaded maps "m dm obj"
-    local.master aliascache ending_guns2 sound/weapons/explo/Exp_Interior_03.wav soundparms 0.4 0.1 0.5 0.1 10000 10000 local loaded maps "m dm obj"
+    local.master aliascache ending_guns1 sound/weapons/explo/Exp_Interior_01.wav soundparms 0.25 0.1 0.5 0.1 10000 20000 auto streamed maps "m dm obj"
+    local.master aliascache ending_guns2 sound/weapons/explo/Exp_Interior_03.wav soundparms 0.25 0.1 0.5 0.1 10000 20000 auto streamed maps "m dm obj"
 
     cache models/emitters/plane_smoke.tik
 
@@ -69,7 +70,7 @@ play local.winner local.reason:
         huddraw_alpha local.i 0
 
     wait 0.8
-    thread distant_guns
+    thread distant_guns level.scene_view[local.view]["start"]
     waitthread show_text local.winner local.reason
 
     // The scores come two seconds after the scene
@@ -166,17 +167,16 @@ smoke local.place:
     local.fx anim start
 end
 
-distant_guns:
+// From an entity near the camera: playlocalsound ignores the pitch
+distant_guns local.origin:
+    local.source = spawn script_origin origin local.origin
     for (local.n = 1; local.n <= 4; local.n++)
     {
-        local.sound = "ending_guns" + (randomint(2) + 1)
-        for (local.i = 1; local.i <= $player.size; local.i++)
-        {
-            if ($player[local.i] && !(isBot $player[local.i]))
-                $player[local.i] playlocalsound local.sound
-        }
+        local.source playsound ("ending_guns" + (randomint(2) + 1))
         wait (0.7 + randomfloat 1.2)
     }
+    wait 6
+    local.source delete
 end
 
 // --------------------------------------------------------------------- text
