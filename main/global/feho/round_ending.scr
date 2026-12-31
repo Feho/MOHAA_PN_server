@@ -2,8 +2,8 @@
 Round ending
 
 Shown to everyone when a ticket round is won, before the engine closes it: a slow
-camera move over the map with smoke rising far away, distant guns, the winner and how
-the round was won. Quiet on purpose: those who are left walk through the view.
+camera move over the map, the winner and how the round was won. Quiet on purpose, no
+effects: those who are left walk through the view.
 
 The view is one of those of scene_presets/, loaded by scene_tour.scr: the one that
 looks at the place of the last death if there is one, else any. A map without a
@@ -12,7 +12,7 @@ preset ends as before.
 tickets.scr calls ready, then play from its own thread. Rush has its own endings,
 see rush_ending.scr.
 
-Cvar scene_ending: 0 or unset = off. HUD 135-137, shared.
+Cvar scene_ending: 0 or unset = off. HUD 135-138, shared.
 */
 
 main:
@@ -23,14 +23,6 @@ main:
 
     if (int(getcvar "scene_ending") <= 0)
         end
-
-    // Slowed down, a blast heard from indoors sounds like guns behind the hills
-    // Streamed: OpenMoHAA clients play every loaded 3D sound at full volume
-    local.master = spawn ScriptMaster
-    local.master aliascache ending_guns1 sound/weapons/explo/Exp_Interior_01.wav soundparms 0.25 0.1 0.5 0.1 10000 20000 auto streamed maps "m dm obj"
-    local.master aliascache ending_guns2 sound/weapons/explo/Exp_Interior_03.wav soundparms 0.25 0.1 0.5 0.1 10000 20000 auto streamed maps "m dm obj"
-
-    cache models/emitters/plane_smoke.tik
 
     waitthread hide_text
     event_subscribe "player_killed" event_player_killed
@@ -55,12 +47,9 @@ end 1
 // local.reason: "eliminated" or "time"
 play local.winner local.reason:
     local.view = waitthread choose_view
-    waitthread find_smoke local.view
-    println ("[ending] winner=" + local.winner + " reason=" + local.reason + " view=" + local.view + " smoke=" + level.ending_smoke_count + " t=" + level.time)
+    println ("[ending] winner=" + local.winner + " reason=" + local.reason + " view=" + local.view + " t=" + level.time)
 
-    // A moment to take in the last kill, while the smoke gets some height
-    for (local.i = 1; local.i <= level.ending_smoke_count; local.i++)
-        waitthread smoke level.ending_smoke[local.i]
+    // A moment to take in the last kill
     wait 1.5
 
     waitthread global/feho/rush_ending.scr::show_all level.scene_view[local.view]["start"] level.scene_view[local.view]["end"] level.scene_view[local.view]["angles"] 9
@@ -70,7 +59,6 @@ play local.winner local.reason:
         huddraw_alpha local.i 0
 
     wait 0.8
-    thread distant_guns level.scene_view[local.view]["start"]
     waitthread show_text local.winner local.reason
 
     // The scores come two seconds after the scene
@@ -108,77 +96,6 @@ sees_spot local.view:
     local.hit = trace local.eye (level.ending_spot + ( 0 0 60 )) 0
 end (vector_length (local.hit - local.eye) > local.distance - 60)
 
-// ------------------------------------------------------------------ effects
-
-// The two farthest places under the open sky that the camera sees, with nobody near.
-// None on a map with short views.
-find_smoke local.view:
-    level.ending_smoke_count = 0
-    local.eye = level.scene_view[local.view]["start"]
-    local.angles = level.scene_view[local.view]["angles"]
-
-    for (local.pass = 1; local.pass <= 2; local.pass++)
-    {
-        local.best = NIL
-        local.far = 1200
-        for (local.n = 0; local.n < 40; local.n++)
-        {
-            local.way = angles_toforward ( (local.angles[0] - 4 + randomfloat 16) (local.angles[1] - 30 + randomfloat 60) 0 )
-            local.hit = trace local.eye (local.eye + local.way * 4000) 0
-            local.over = local.hit - local.way * 40
-            local.place = trace local.over (local.over - ( 0 0 1500 )) 0
-            local.distance = vector_length (local.place - local.eye)
-            if (local.distance > local.far && (waitthread is_good_place local.eye local.place))
-            {
-                local.best = local.place
-                local.far = local.distance
-            }
-        }
-        if (local.best == NIL)
-            end
-
-        level.ending_smoke_count = local.pass
-        level.ending_smoke[local.pass] = local.best
-    }
-end
-
-is_good_place local.eye local.place:
-    local.top = local.place + ( 0 0 150 )
-    if (vector_length ((trace local.eye local.top 0) - local.top) > 40)
-        end 0
-    if (vector_length ((trace local.top (local.top + ( 0 0 800 )) 0) - local.top) < 600)
-        end 0
-
-    if (level.ending_smoke_count > 0 && vector_length (level.ending_smoke[1] - local.place) < 700)
-        end 0
-
-    for (local.i = 1; local.i <= $player.size; local.i++)
-    {
-        if ($player[local.i] && isalive $player[local.i] && vector_length ($player[local.i].origin - local.place) < 400)
-            end 0
-    }
-end 1
-
-smoke local.place:
-    local.fx = spawn script_model model "models/emitters/plane_smoke.tik" origin local.place
-    local.fx notsolid
-    // Sent to all at once: the smoke only starts for a client who knows of it
-    local.fx svflags "+broadcast"
-    local.fx anim start
-end
-
-// From an entity near the camera: playlocalsound ignores the pitch
-distant_guns local.origin:
-    local.source = spawn script_origin origin local.origin
-    for (local.n = 1; local.n <= 4; local.n++)
-    {
-        local.source playsound ("ending_guns" + (randomint(2) + 1))
-        wait (0.7 + randomfloat 1.2)
-    }
-    wait 6
-    local.source delete
-end
-
 // --------------------------------------------------------------------- text
 
 show_text local.winner local.reason:
@@ -197,23 +114,93 @@ show_text local.winner local.reason:
         local.score = "" + level.tickets_axis + " tickets to " + level.tickets_allies
     }
 
+    local.rest = ""
     if (local.reason == "time")
         local.line = "Time is up: " + local.score
     else if (level.ending_victim == NIL)
         local.line = "No one is left of " + local.losers
     else if (level.ending_killer == NIL)
-        local.line = level.ending_victim + " was the last of " + local.losers
+    {
+        local.line = level.ending_victim
+        local.rest = "was the last of " + local.losers
+    }
     else
-        local.line = level.ending_killer + " killed " + level.ending_victim + ", the last of " + local.losers
+    {
+        local.line = level.ending_killer + " killed " + level.ending_victim
+        local.rest = ", the last of " + local.losers
+    }
+
+    // On one line if it fits, else on two. A name has up to 31 letters.
+    local.height = 58
+    local.width = waitthread text_width (local.line + " " + local.rest)
+    if (local.rest != "" && local.width <= 440)
+    {
+        if (level.ending_killer == NIL)
+            local.line += " "
+        local.line += local.rest
+        local.rest = ""
+    }
+    else if (local.rest != "")
+    {
+        local.height = 76
+        if (level.ending_killer != NIL)
+            local.rest = "the last of " + local.losers
+
+        local.width = waitthread text_width local.line
+        if (local.width > 560)
+        {
+            // Two long names in capitals: cut like in the leaderboard
+            local.line = (waitthread short_name level.ending_killer) + " killed " + (waitthread short_name level.ending_victim)
+            local.width = waitthread text_width local.line
+        }
+    }
 
     // In the 640x480 space, so that the text grows with the screen
-    local.width = local.line.size * 6.6 + 30
-    if (local.width < 230)
-        local.width = 230
+    local.panel = local.width + 30
+    if (local.panel < 230)
+        local.panel = 230
     huddraw_virtualsize 135 1
-    waitthread global/feho/hud_lib.scr::draw_rect_color_global 135 "center" "top" 0 96 local.width 58 ( 0.03 0.03 0.03 ) 0.6
+    waitthread global/feho/hud_lib.scr::draw_rect_color_global 135 "center" "top" 0 96 local.panel local.height ( 0.03 0.03 0.03 ) 0.6
     waitthread draw_line 136 "handle-23" (0 - local.title.size * 6) 102 local.rgb local.title
-    waitthread draw_line 137 "verdana-14" (0 - local.line.size * 3.3) 132 ( 1 1 1 ) local.line
+    waitthread draw_line 137 "verdana-14" (0 - local.width * 0.5) 132 ( 1 1 1 ) local.line
+    if (local.rest != "")
+        waitthread draw_line 138 "verdana-14" (0 - (waitthread text_width local.rest) * 0.5) 150 ( 1 1 1 ) local.rest
+end
+
+short_name local.name:
+    if (local.name.size > 20)
+        local.name = (waitthread global/feho/hud_lib.scr::substr_prefix local.name 19) + ".."
+end local.name
+
+// Width of a text in verdana-14, from the widths of the letters in the font file
+text_width local.text:
+    if (level.ending_letter == NIL)
+    {
+        waitthread set_letters "'il" 3
+        waitthread set_letters " ,.fj" 4
+        waitthread set_letters "!()-/:;IJ[]rt|" 5
+        waitthread set_letters "c" 6
+        waitthread set_letters "?FLTYksvxyz" 7
+        waitthread set_letters "&+<=>CDGHNU" 9
+        waitthread set_letters "#MOQ^~" 10
+        waitthread set_letters "@mw" 11
+        waitthread set_letters "%W" 13
+    }
+
+    local.width = 0
+    for (local.i = 0; local.i < local.text.size; local.i++)
+    {
+        local.w = level.ending_letter["c" + local.text[local.i]]
+        if (local.w == NIL)
+            local.w = 8
+        local.width += local.w
+    }
+end local.width
+
+// "c": a single letter is not a valid array key
+set_letters local.letters local.width:
+    for (local.i = 0; local.i < local.letters.size; local.i++)
+        level.ending_letter["c" + local.letters[local.i]] = local.width
 end
 
 draw_line local.idx local.font local.x local.y local.rgb local.text:
@@ -232,6 +219,6 @@ hide_text_later local.seconds:
 end
 
 hide_text:
-    for (local.i = 135; local.i <= 137; local.i++)
+    for (local.i = 135; local.i <= 138; local.i++)
         huddraw_alpha local.i 0
 end
