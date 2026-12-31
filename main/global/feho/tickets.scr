@@ -29,6 +29,7 @@ main:
 
     wait 2
     waitthread init_tickets
+    waitthread explain_on_scoreboard
 
     event_subscribe "player_killed" event_player_killed
     event_subscribe "player_spawned" event_player_spawned
@@ -54,6 +55,35 @@ init_tickets:
     level.tickets_start = local.start
     level.tickets_allies = local.start
     level.tickets_axis = local.start
+end
+
+// The rule, in the objectives of the scoreboard (TAB): three lines per team, of about 25
+// characters. Rush writes its own there.
+explain_on_scoreboard:
+    if (level.rush_active == 1)
+        end
+
+    // Most maps only have their name or a web site there. The others have objectives:
+    // keep them, and use the last line of a team if it is free.
+    local.dm = waitthread global/feho/hud_lib.scr::substr_prefix (getcvar "mapname") 3
+    local.start = waitthread global/feho/hud_lib.scr::substr_prefix (getcvar "g_obj_alliedtext1") 4
+    if (local.dm != "dm/" && local.start != "Map " && local.start != "")
+    {
+        local.line = getcvar "g_obj_axistext3"
+        if (local.line == "" || local.line == " ")
+            setcvar "g_obj_axistext3" "Both: 1 death = -1 ticket"
+        end
+    }
+
+    for (local.i = 1; local.i <= 2; local.i++)
+    {
+        local.cvar = "g_obj_alliedtext"
+        if (local.i == 2)
+            local.cvar = "g_obj_axistext"
+        setcvar (local.cvar + 1) "1 death = -1 ticket"
+        setcvar (local.cvar + 2) "0 tickets: no respawns"
+        setcvar (local.cvar + 3) "Last team alive wins"
+    }
 end
 
 count_active_players:
