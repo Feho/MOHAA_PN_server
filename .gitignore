@@ -249,5 +249,6 @@ pip-log.txt
 /plans
 
 # The boilerplate [Oo]bj/ rule above is meant for .NET build output; it also
-# swallows this script directory, which is real source.
+# swallows these script directories, which are real source.
 !/main/global/feho/tactical_presets/obj/
+!/main/global/feho/scene_presets/obj/

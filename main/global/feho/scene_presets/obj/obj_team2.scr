@@ -1,0 +1,15 @@
+// Scene tour preset for obj_team2. Players who connect see the first view.
+
+level.scene_view_count = 2
+
+// The V2 on its launch pad
+level.scene_view[1]["start"]  = ( 2112 2239 -376 )
+level.scene_view[1]["end"]    = ( 1872 2229 -376 )
+level.scene_view[1]["angles"] = ( 8.2 272.5 0 )
+
+// The V2 pit, from its edge
+level.scene_view[2]["start"]  = ( 2777 653 -349 )
+level.scene_view[2]["end"]    = ( 2917 848 -349 )
+level.scene_view[2]["angles"] = ( 14.6 144.3 0 )
+
+end 1

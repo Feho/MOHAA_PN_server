@@ -1,0 +1,20 @@
+// Scene tour preset for obj_team1. Players who connect see the first view.
+
+level.scene_view_count = 3
+
+// The church and the graveyard
+level.scene_view[1]["start"]  = ( 2520 -1433 172 )
+level.scene_view[1]["end"]    = ( 2758 -1463 172 )
+level.scene_view[1]["angles"] = ( 5.3 83 0 )
+
+// The village street, towards the Allied side
+level.scene_view[2]["start"]  = ( 3900 3850 130 )
+level.scene_view[2]["end"]    = ( 3700 3720 130 )
+level.scene_view[2]["angles"] = ( 6 178 0 )
+
+// The same street, as the Allies enter it
+level.scene_view[3]["start"]  = ( 1500 3700 80 )
+level.scene_view[3]["end"]    = ( 1740 3690 80 )
+level.scene_view[3]["angles"] = ( 4 2 0 )
+
+end 1

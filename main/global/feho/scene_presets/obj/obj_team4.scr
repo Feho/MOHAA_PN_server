@@ -1,0 +1,25 @@
+// Scene tour preset for obj_team4. Players who connect see the first view.
+
+level.scene_view_count = 4
+
+// The bridge, from the roofs
+level.scene_view[1]["start"]  = ( -158 -1936 723 )
+level.scene_view[1]["end"]    = ( 82 -1921 723 )
+level.scene_view[1]["angles"] = ( 3.7 93.6 0 )
+
+// The hotel and the road, from the river
+level.scene_view[2]["start"]  = ( -238 -804 763 )
+level.scene_view[2]["end"]    = ( -1 -765 763 )
+level.scene_view[2]["angles"] = ( 9.8 99.5 0 )
+
+// The hotel and the church
+level.scene_view[3]["start"]  = ( -329 524 809 )
+level.scene_view[3]["end"]    = ( -90 498 809 )
+level.scene_view[3]["angles"] = ( 6.0 83.9 0 )
+
+// The bridge, from the street
+level.scene_view[4]["start"]  = ( 486 1474 419 )
+level.scene_view[4]["end"]    = ( 289 1612 419 )
+level.scene_view[4]["angles"] = ( 3.2 234.9 0 )
+
+end 1
