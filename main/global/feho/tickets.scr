@@ -245,24 +245,10 @@ show_ticket_help local.player:
         end
     }
 
-    for (local.i = 1; local.i <= 2; local.i++)
-    {
-        wait 15
-        if (!local.player)
-            end
-        local.player iprint "TICKET MODE: Deaths reduce team tickets."
-
-        wait 4
-        if (!local.player)
-            end
+    // The rest shows on the ticket bars, and welcome.scr tells newcomers the rule
+    wait 15
+    if (local.player)
         local.player iprint "At 0 tickets, your team cannot respawn."
-
-        wait 4
-        if (!local.player)
-            end
-        local.player iprint "Reduce enemy tickets to 0, then eliminate survivors."
-        wait 120
-    }
 end
 
 tickets_win_monitor:

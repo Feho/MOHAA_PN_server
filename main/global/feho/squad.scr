@@ -381,7 +381,8 @@ notify_new_leader local.player:
 
     // Let the promotion/spawn messages clear first.
     wait 2
-    if (!local.player)
+    // welcome.scr may be telling a newcomer the same thing
+    if (!local.player || local.player.welcome_squad_shown == 1)
         end
 
     local.player iprint ("You lead this squad - aim and press [USE] to order your bots to hold that spot")

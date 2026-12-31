@@ -79,7 +79,11 @@ event_player_spawned:
     {
         local.line1 = waitthread rule_line local.player
         if (waitthread leads_squad local.player)
+        {
             local.line2 = "You lead a squad: aim at a spot and press [USE] to send your bots there."
+            // Keeps squad.scr from saying it too
+            local.player.welcome_squad_shown = 1
+        }
         local.seconds = 9
     }
     else
@@ -98,7 +102,10 @@ event_player_spawned:
     }
 
     if (local.player)
+    {
+        local.player.welcome_squad_shown = NIL
         waitthread hide_text local.player
+    }
 end
 
 // One small file per player. cl_guid comes from the client: accept nothing but
